@@ -17,7 +17,8 @@
     "version:check": "node scripts/set-version.mjs --check",
     "desktop:dev": "tauri dev",
     "desktop:build": "pnpm node:fetch && tauri build",
-    "desktop:sign-runtime": "node scripts/sign-macos-runtime.mjs"
+    "desktop:sign-runtime": "node scripts/sign-macos-runtime.mjs",
+    "format": "bun fmt"
   },
   "keywords": [
     "javascript",
