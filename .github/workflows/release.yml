@@ -252,6 +252,7 @@ jobs:
       - name: Stage artifacts and SHA256 checksums
         env:
           ASSET_NAME: ${{ matrix.asset_name }}
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
           RUST_TARGET: ${{ matrix.rust_target }}
         run: |
           set -euo pipefail
@@ -269,8 +270,10 @@ jobs:
               exit 1
             fi
             cp "${file}" "release-assets/${target}"
+          # Only files named after the version: Tauri also leaves the
+          # linuxdeploy tools it downloads (*.AppImage) in the bundle folder.
           done < <(
-            find "${bundle_dir}" -type f \
+            find "${bundle_dir}" -type f -name "*${RELEASE_VERSION}*" \
               \( -name '*.msi' -o -name '*.exe' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' \) \
               -print0
           )
