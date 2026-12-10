@@ -15,25 +15,25 @@ name = "gojs_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-tauri-build = { version = "2.7.3", features = [] }
+tauri-build = { version = "2.8.0", features = [] }
 
 [dependencies]
-tauri = { version = "2.12.4", features = [] }
-tauri-plugin-opener = "2.7.2"
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
+tauri = { version = "2.13.0", features = [] }
+tauri-plugin-opener = "2.7.3"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
 
 # Native Node.js runtime bridge: we spawn the bundled (or system) Node/npm as
 # child processes and stream their output back to the webview. `which` locates a
 # system Node when no bundled runtime is present (dev + graceful fallback).
-which = "8.0.6"
+which = "8.0.7"
 
 # Native llama.cpp AI backend: the desktop app downloads a prebuilt llama.cpp
 # release (`llama-server`) and a GGUF model, runs the server locally and proxies
 # chat completions to it. `reqwest` (rustls, no system OpenSSL) does the HTTP
 # downloads + talks to the local server; `zip` unpacks the release archive.
 reqwest = { version = "0.13.5", default-features = false, features = ["blocking", "json", "rustls", "stream"] }
-zip = { version = "9.0.4", default-features = false, features = ["deflate"] }
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 
 # Unix-only: SIGKILL a runaway run's whole process group to recover from
 # infinite loops without freezing the app.
