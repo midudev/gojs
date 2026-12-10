@@ -76,10 +76,8 @@
     },
     "macOS": {
       "minimumSystemVersion": "11.0",
-      "files": {
-        "Resources/dmg-background.tiff": "dmg/background.tiff"
-      },
       "dmg": {
+        "background": "dmg/background.tiff",
         "windowSize": {
           "width": 660,
           "height": 400
