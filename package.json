@@ -18,7 +18,8 @@
     "desktop:dev": "tauri dev",
     "desktop:build": "pnpm node:fetch && tauri build",
     "desktop:sign-runtime": "node scripts/sign-macos-runtime.mjs",
-    "format": "bun fmt"
+    "format": "bun fmt",
+    "deploy": "vite build && cf deploy dist"
   },
   "keywords": [
     "javascript",
