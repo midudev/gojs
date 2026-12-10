@@ -79,22 +79,10 @@ jobs:
         shell: bash
     strategy:
       fail-fast: false
+      # macOS is built, signed and notarized locally with
+      # scripts/release-macos.sh, which uploads to the same draft release.
       matrix:
         include:
-          - label: macOS Apple Silicon
-            asset_name: GoJS-macOS-arm64
-            runner: macos-26
-            rust_target: aarch64-apple-darwin
-            node_platform: darwin
-            node_arch: arm64
-          # Cross-compiled on Apple Silicon: the Intel runners take twice as
-          # long and are being retired.
-          - label: macOS Intel
-            asset_name: GoJS-macOS-x64
-            runner: macos-26
-            rust_target: x86_64-apple-darwin
-            node_platform: darwin
-            node_arch: x64
           - label: Windows x64
             asset_name: GoJS-Windows-x64
             runner: windows-2025
@@ -173,60 +161,6 @@ jobs:
           RUST_TARGET: ${{ matrix.rust_target }}
         run: pnpm tauri build --ci --no-bundle --target "${RUST_TARGET}" -- --locked
 
-      - name: Configure optional Apple signing
-        if: matrix.node_platform == 'darwin'
-        env:
-          APPLE_CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY_VAR: ${{ vars.APPLE_SIGNING_IDENTITY }}
-        run: |
-          if [[ -z "${APPLE_CERTIFICATE_BASE64}" || -z "${APPLE_CERTIFICATE_PASSWORD}" || -z "${APPLE_SIGNING_IDENTITY_VAR}" ]]; then
-            # Apple Silicon refuses downloaded apps with no signature at all, so
-            # sign ad-hoc: users can still allow it in Privacy & Security.
-            echo "Apple signing is not configured; producing ad-hoc signed artifacts."
-            echo "APPLE_SIGNING_IDENTITY=-" >> "${GITHUB_ENV}"
-            exit 0
-          fi
-
-          certificate_path="${RUNNER_TEMP}/certificate.p12"
-          keychain_path="${RUNNER_TEMP}/gojs-signing.keychain-db"
-          keychain_password="$(openssl rand -hex 24)"
-
-          printf '%s' "${APPLE_CERTIFICATE_BASE64}" | openssl base64 -d -A -out "${certificate_path}"
-          security create-keychain -p "${keychain_password}" "${keychain_path}"
-          security set-keychain-settings -lut 21600 "${keychain_path}"
-          security unlock-keychain -p "${keychain_password}" "${keychain_path}"
-          # -x: the private key can be used by codesign but never exported again.
-          security import "${certificate_path}" -k "${keychain_path}" -P "${APPLE_CERTIFICATE_PASSWORD}" -T /usr/bin/codesign -x
-          security set-key-partition-list -S apple-tool:,apple: -s -k "${keychain_password}" "${keychain_path}"
-          security list-keychains -d user -s "${keychain_path}"
-          rm -f "${certificate_path}"
-
-          echo "APPLE_SIGNING_IDENTITY=${APPLE_SIGNING_IDENTITY_VAR}" >> "${GITHUB_ENV}"
-          echo "GOJS_SIGNING_KEYCHAIN=${keychain_path}" >> "${GITHUB_ENV}"
-          echo "GOJS_APPLE_SIGNING_READY=true" >> "${GITHUB_ENV}"
-
-      # An App Store Connect API key, not an Apple ID: an app-specific password
-      # would also unlock the account's iCloud data if it ever leaked.
-      - name: Configure optional Apple notarization
-        if: matrix.node_platform == 'darwin'
-        env:
-          APPLE_API_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
-          APPLE_API_KEY_ID: ${{ vars.APPLE_API_KEY_ID }}
-          APPLE_API_ISSUER_ID: ${{ vars.APPLE_API_ISSUER }}
-        run: |
-          if [[ "${GOJS_APPLE_SIGNING_READY:-}" != "true" || -z "${APPLE_API_PRIVATE_KEY}" || -z "${APPLE_API_KEY_ID}" || -z "${APPLE_API_ISSUER_ID}" ]]; then
-            echo "Apple notarization is not configured; skipping notarization."
-            exit 0
-          fi
-
-          key_path="${RUNNER_TEMP}/AuthKey_${APPLE_API_KEY_ID}.p8"
-          (umask 077 && printf '%s\n' "${APPLE_API_PRIVATE_KEY}" > "${key_path}")
-
-          echo "APPLE_API_KEY=${APPLE_API_KEY_ID}" >> "${GITHUB_ENV}"
-          echo "APPLE_API_ISSUER=${APPLE_API_ISSUER_ID}" >> "${GITHUB_ENV}"
-          echo "APPLE_API_KEY_PATH=${key_path}" >> "${GITHUB_ENV}"
-
       # Federated OIDC login: there is no Azure secret to leak, and the token
       # only works for runs in the release environment.
       - name: Log in to Azure for Windows signing
@@ -292,63 +226,10 @@ jobs:
           "GOJS_ARTIFACT_SIGNING_DLIB=$(Join-Path $clientDir 'bin\x64\Azure.CodeSigning.Dlib.dll')" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           "GOJS_ARTIFACT_SIGNING_METADATA=$metadataPath" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
-      - name: Bundle, sign and notarize
+      - name: Bundle and sign
         env:
           RUST_TARGET: ${{ matrix.rust_target }}
         run: pnpm tauri bundle --ci --target "${RUST_TARGET}"
-
-      - name: Notarize macOS disk image
-        if: matrix.node_platform == 'darwin' && env.APPLE_API_KEY_PATH != ''
-        env:
-          RUST_TARGET: ${{ matrix.rust_target }}
-        run: |
-          set -euo pipefail
-          # Tauri notarizes and staples the .app; the .dmg around it needs its own ticket.
-          while IFS= read -r -d '' dmg; do
-            result="$(xcrun notarytool submit "${dmg}" \
-              --key "${APPLE_API_KEY_PATH}" \
-              --key-id "${APPLE_API_KEY}" \
-              --issuer "${APPLE_API_ISSUER}" \
-              --wait \
-              --output-format json)"
-            status="$(plutil -extract status raw -o - - <<< "${result}")"
-            if [[ "${status}" != "Accepted" ]]; then
-              submission="$(plutil -extract id raw -o - - <<< "${result}")"
-              xcrun notarytool log "${submission}" \
-                --key "${APPLE_API_KEY_PATH}" \
-                --key-id "${APPLE_API_KEY}" \
-                --issuer "${APPLE_API_ISSUER}" || true
-              echo "::error::Notarization of $(basename "${dmg}") finished with status ${status}"
-              exit 1
-            fi
-            xcrun stapler staple "${dmg}"
-          done < <(find "src-tauri/target/${RUST_TARGET}/release/bundle/dmg" -name '*.dmg' -print0)
-
-      - name: Verify macOS signatures
-        if: matrix.node_platform == 'darwin' && env.GOJS_APPLE_SIGNING_READY == 'true'
-        env:
-          RUST_TARGET: ${{ matrix.rust_target }}
-        run: |
-          set -euo pipefail
-          bundle_dir="src-tauri/target/${RUST_TARGET}/release/bundle"
-          app="$(find "${bundle_dir}/macos" -maxdepth 1 -name '*.app' -print -quit)"
-          node_binary="${app}/Contents/Resources/runtime/bin/node"
-
-          codesign --verify --deep --strict --verbose=2 "${app}"
-          codesign --verify --strict --verbose=2 "${node_binary}"
-          if codesign --display --entitlements - --xml "${node_binary}" 2>/dev/null | grep -q get-task-allow; then
-            echo "::error::The bundled Node.js binary still requests get-task-allow"
-            exit 1
-          fi
-
-          if [[ -n "${APPLE_API_KEY_PATH:-}" ]]; then
-            spctl --assess --type execute --verbose=2 "${app}"
-            xcrun stapler validate "${app}"
-            while IFS= read -r -d '' dmg; do
-              spctl --assess --type open --context context:primary-signature --verbose=2 "${dmg}"
-              xcrun stapler validate "${dmg}"
-            done < <(find "${bundle_dir}/dmg" -name '*.dmg' -print0)
-          fi
 
       - name: Verify Windows signatures
         if: matrix.node_platform == 'win32' && env.GOJS_ARTIFACT_SIGNING_DLIB != ''
@@ -367,17 +248,6 @@ jobs:
             }
             Write-Host "✓ $($installer.Name): $($signature.SignerCertificate.Subject)"
           }
-
-      - name: Remove signing credentials
-        if: always()
-        run: |
-          if [[ -n "${GOJS_SIGNING_KEYCHAIN:-}" ]]; then
-            security delete-keychain "${GOJS_SIGNING_KEYCHAIN}"
-          fi
-          if [[ -n "${APPLE_API_KEY_PATH:-}" ]]; then
-            rm -f "${APPLE_API_KEY_PATH}"
-          fi
-          # azure/login logs out of Azure in its own post step.
 
       - name: Stage artifacts and SHA256 checksums
         env:
@@ -401,7 +271,7 @@ jobs:
             cp "${file}" "release-assets/${target}"
           done < <(
             find "${bundle_dir}" -type f \
-              \( -name '*.dmg' -o -name '*.msi' -o -name '*.exe' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' \) \
+              \( -name '*.msi' -o -name '*.exe' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' \) \
               -print0
           )
 
@@ -445,14 +315,20 @@ jobs:
           path: release-assets
           merge-multiple: true
 
-      - name: Create the single draft release
+      # scripts/release-macos.sh uploads the macOS builds from a Mac and may
+      # have created the draft first: add these assets to it instead.
+      - name: Create or update the single draft release
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
         run: |
-          if gh release view "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
-            echo "::error::A GitHub release already exists for ${RELEASE_TAG}"
-            exit 1
+          if is_draft="$(gh release view "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" --json isDraft --jq .isDraft 2>/dev/null)"; then
+            if [[ "${is_draft}" != "true" ]]; then
+              echo "::error::The release ${RELEASE_TAG} is already published"
+              exit 1
+            fi
+            gh release upload "${RELEASE_TAG}" release-assets/* --repo "${GITHUB_REPOSITORY}" --clobber
+            exit 0
           fi
 
           gh release create "${RELEASE_TAG}" release-assets/* \

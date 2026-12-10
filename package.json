@@ -18,6 +18,7 @@
     "desktop:dev": "tauri dev",
     "desktop:build": "pnpm node:fetch && tauri build",
     "desktop:sign-runtime": "node scripts/sign-macos-runtime.mjs",
+    "release:macos": "bash scripts/release-macos.sh",
     "format": "bun fmt",
     "deploy": "vite build && cf deploy dist"
   },
