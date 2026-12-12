@@ -33,7 +33,7 @@
   "license": "MIT",
   "packageManager": "pnpm@11.18.0",
   "engines": {
-    "node": ">=22"
+    "node": ">=24.0.0"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.0",
