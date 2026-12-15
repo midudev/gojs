@@ -63,10 +63,11 @@ import {
   type HistoryView,
 } from './history'
 import { computeLineDiff, type DiffLine } from './diff'
+import { saveEditorSnapshot } from './capture-editor-snapshot'
+import { removeEditorSnapshot } from './editor-snapshot'
 import { $, $$ } from './dom'
 import { chatbot, ChatbotState } from './chatbot'
 import './keyboard-events'
-import './resize-panels'
 import type { ChatResponseRoot } from './ChatResponse'
 import type {
   AgentBridge,
@@ -477,12 +478,6 @@ if (isLandingEmbed) {
 // Restaura la elección de auto-run guardada (issue #14).
 autoRunEnabled = currentSettings.autoRun
 
-if (isShowcaseEmbed) {
-  document.documentElement.classList.add('showcase-embed')
-}
-if (isAgentDemoEmbed) {
-  document.documentElement.classList.add('agent-demo-embed')
-}
 document.addEventListener('keydown', handleFontSizeShortcut, { capture: true })
 let chromePromptApiModelAvailable = false
 let chromePromptApiAvailabilityChecked = false
@@ -1561,7 +1556,9 @@ async function registerNodeTypeModels(workspace: Workspace, preloadedSources: Ma
 // Construye las opciones de `init()` con el import map derivado de los paquetes dados.
 function buildMonacoInitOptions(specifiers: string[], workspace: Workspace) {
   return {
-    defaultTheme: currentSettings.theme,
+    // El objeto, no su nombre: con el nombre, modern-monaco vuelve a descargar el
+    // tema de esm.sh y el editor espera a esa respuesta para arrancar.
+    defaultTheme: loadedMonacoThemes[0],
     themes: loadedMonacoThemes,
     workspace,
     lsp: {
@@ -1599,16 +1596,14 @@ function buildMonacoInitOptions(specifiers: string[], workspace: Workspace) {
 // Inicializar editor
 async function initEditor() {
   const editorElement = $('#editor')!
-  // Lanzar en paralelo la carga de la fuente, el tema activo, los specifiers de
-  // imports persistidos y la población del workspace de @types/node.
+  // Lanzar en paralelo la carga de la fuente, el tema activo y los specifiers de
+  // imports persistidos.
   const editorFontReady = loadEditorFont()
   const workspace = new Workspace({ name: `gojs-node-types-${NODE_TYPES_VERSION}-v2` })
-  const nodeTypesPromise = isLandingEmbed ? null : populateMonacoWorkspace(workspace)
 
-  const [initialThemeData, seedSpecifiers, preloadedNodeTypes] = await Promise.all([
+  const [initialThemeData, seedSpecifiers] = await Promise.all([
     loadThemeData(currentSettings.theme),
     collectSeedSpecifiers(),
-    nodeTypesPromise,
   ])
   loadedMonacoThemes = [initialThemeData]
   currentThemeData = initialThemeData
@@ -1616,10 +1611,19 @@ async function initEditor() {
 
   // Inicializar Monaco con configuración manual
   monaco = await init(buildMonacoInitOptions(seedSpecifiers, workspace))
+  await yieldToMain()
+  // El editor se muestra sin esperar a los @types/node (medio MB la primera vez):
+  // solo los necesita el servicio de lenguaje, que arranca cuando esto se resuelve.
+  const nodeTypesPromise = isLandingEmbed ? null : populateMonacoWorkspace(workspace)
+  Object.assign(workspace, {
+    languageServiceReady: nodeTypesPromise
+      ? nodeTypesPromise.catch((error) => console.warn('Could not load Node.js types:', error))
+      : waitForFirstInteraction(),
+  })
   // Antes de crear modelos: el tokenizer de modern-monaco se registra al
   // activar JS/TS. Hay que envolver setTokensProvider aquí para que los
   // brackets dentro de comentarios no se coloricen (issue #27).
-  patchBracketColorizationInComments(monaco)
+  patchBracketColorizationInComments(monaco, (languageId) => tokenizerLanguages.add(languageId))
 
   // modern-monaco 0.4 incluye `< >` como par coloreable en JS/TS. Eso hace que
   // cada `>` de `=>` y de una comparación se marque como cierre inesperado,
@@ -1644,6 +1648,7 @@ async function initEditor() {
   const initialModel = createActiveTabModel(monaco)
 
   await editorFontReady
+  await yieldToMain()
   const initialLineNumbers: 'on' | 'off' = currentSettings.lineNumbers ? 'on' : 'off'
   const initialMinChars = lineNumbersMinChars()
   lastAppliedLineNumbers = initialLineNumbers
@@ -1703,6 +1708,7 @@ async function initEditor() {
     readOnly: false, // Asegurar que sea editable
     domReadOnly: false,
   })
+  await yieldToMain()
   syncOutputGutterSpacing()
   editor.onDidLayoutChange(() => syncOutputGutterSpacing())
 
@@ -1757,15 +1763,32 @@ async function initEditor() {
 
   // Registrar los modelos de @types/node en segundo plano por lotes para no
   // bloquear el montaje inicial del editor ni la primera ejecución.
-  if (preloadedNodeTypes) {
-    void registerNodeTypeModels(workspace, preloadedNodeTypes).catch((error) =>
-      console.warn('Could not register Node.js type models:', error),
-    )
-  }
+  void nodeTypesPromise
+    ?.then((sources) => registerNodeTypeModels(workspace, sources))
+    .catch((error) => console.warn('Could not register Node.js type models:', error))
+}
+
+// Las demos del landing no descargan el compilador de TypeScript (1,4 MB) hasta que
+// el visitante se acerca al editor: quien solo mira no lo necesita.
+function waitForFirstInteraction(): Promise<void> {
+  return new Promise((resolve) => {
+    const controller = new AbortController()
+    for (const type of ['pointermove', 'pointerdown', 'keydown', 'focusin']) {
+      window.addEventListener(
+        type,
+        () => {
+          controller.abort()
+          resolve()
+        },
+        { signal: controller.signal, capture: true, passive: true },
+      )
+    }
+  })
 }
 
 const FONT_LOAD_TIMEOUT_MS = 1000
 const WORKBENCH_REVEAL_TIMEOUT_MS = 2500
+const LINKS_REVEAL_TIMEOUT_MS = 300
 
 function withTimeout(promise: Promise<unknown>, ms: number): Promise<void> {
   return Promise.race([
@@ -1786,40 +1809,62 @@ function loadEditorFont(): Promise<void> {
 }
 
 // modern-monaco registra el tokenizer TextMate de forma asíncrona al activar el
-// lenguaje; hasta entonces `tokenize` devuelve un único token sin tipo.
-function waitForTokenizer(languageId: string, timeoutMs: number): Promise<void> {
+// lenguaje; hasta entonces el código se ve en texto plano.
+const tokenizerLanguages = new Set<string>()
+
+function isCodeHighlighted(): boolean {
+  return tokenizerLanguages.has(editor?.getModel()?.getLanguageId())
+}
+
+function waitUntil(isReady: () => boolean, timeoutMs: number): Promise<void> {
   const deadline = performance.now() + timeoutMs
   return new Promise((resolve) => {
     const check = () => {
-      let ready = false
-      try {
-        ready = (monaco.editor.tokenize('const a = 1', languageId)[0]?.length ?? 0) > 1
-      } catch {
-        // Lenguaje aún no registrado.
-      }
-      if (ready || performance.now() > deadline) resolve()
+      if (isReady() || performance.now() > deadline) resolve()
       else requestAnimationFrame(check)
     }
     check()
   })
 }
 
-// El script inline de index.html mantiene ocultos pestañas y editor (con su hueco
+// El script inline de app/index.html mantiene ocultos pestañas y editor (con su hueco
 // reservado) hasta aquí: se muestran juntos cuando Monaco ya pinta el código
 // coloreado, sin el paso intermedio de texto plano.
 async function revealWorkbench() {
   const root = document.documentElement
   if (!('workbenchPending' in root.dataset)) return
-  await waitForTokenizer('typescript', WORKBENCH_REVEAL_TIMEOUT_MS)
-  // Un frame para que el editor re-tokenice las líneas visibles y otro para pintarlas.
+  await yieldToMain()
+  await waitUntil(isCodeHighlighted, WORKBENCH_REVEAL_TIMEOUT_MS)
+  // Monaco colorea en ratos libres: sin forzarlo se vería algún frame en texto plano.
+  const model = editor?.getModel()
+  const lastVisibleLine = editor?.getVisibleRanges().at(-1)?.endLineNumber
+  if (model && lastVisibleLine) await tokenizeInSlices(model, lastVisibleLine)
+  // Monaco subraya los enlaces unos 50 ms después. Si la copia tiene alguno, esperarlo
+  // evita que el subrayado parpadee en el relevo.
+  if (model && document.querySelector('.editor-snapshot [style*="underline"]')) {
+    const hasLinks = () =>
+      model.getAllDecorations().some((item: any) => item.options.inlineClassName?.includes('detected-link'))
+    await waitUntil(hasLinks, LINKS_REVEAL_TIMEOUT_MS)
+  }
   await waitForNextPaint()
+  removeEditorSnapshot()
   delete root.dataset.workbenchPending
+}
+
+// Guarda las pestañas y lo que el siguiente arranque necesita para pintar el editor en
+// el primer frame. Sin editor aún no hay pestañas restauradas: guardar las borraría.
+function saveSession() {
+  if (!editor) return
+  flushTabsState()
+  if (isLandingEmbed) return
+  saveThemePaletteCache()
+  if (isCodeHighlighted()) saveEditorSnapshot(monaco, editor)
 }
 
 const THEME_PALETTE_CACHE_KEY = 'gojs.theme-palette.v1'
 
 // Guarda las variables CSS que el tema y los ajustes fijan en :root. El script
-// inline de index.html las aplica antes del primer frame del siguiente arranque.
+// inline de app/index.html las aplica antes del primer frame del siguiente arranque.
 function saveThemePaletteCache() {
   if (isLandingEmbed) return
   const root = document.documentElement
@@ -2174,6 +2219,27 @@ function applyThemeUiColors(themeName: Theme, themeData: EditorThemeData) {
   )
 
   document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute('content', accent)
+}
+
+// Devuelve el control al navegador para que el arranque no sea una única tarea larga:
+// entre trozo y trozo la página puede responder a toques y al scroll.
+function yieldToMain(): Promise<void> {
+  const scheduler = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler
+  return scheduler?.yield ? scheduler.yield() : new Promise((resolve) => setTimeout(resolve))
+}
+
+const TOKENIZE_SLICE_MS = 8
+
+// La gramática de TypeScript compila sus expresiones regulares la primera vez que una
+// línea las necesita, así que las primeras líneas son mucho más caras que el resto.
+async function tokenizeInSlices(model: any, lastLine: number): Promise<void> {
+  let sliceStart = performance.now()
+  for (let line = 1; line <= lastLine && !model.isDisposed(); line += 1) {
+    model.tokenization.forceTokenization(line)
+    if (performance.now() - sliceStart < TOKENIZE_SLICE_MS) continue
+    await yieldToMain()
+    sliceStart = performance.now()
+  }
 }
 
 function waitForNextPaint(): Promise<void> {
@@ -2633,8 +2699,7 @@ function teardownApp() {
   }
 
   // Persistir cualquier cambio de pestaña pendiente (guardado con debounce).
-  flushTabsState()
-  saveThemePaletteCache()
+  saveSession()
   unlistenNativeMenu?.()
   unlistenNativeMenu = null
 
@@ -4435,6 +4500,10 @@ async function initAgentDemo(): Promise<void> {
 // Inicializar aplicación
 async function start() {
   window.addEventListener('pagehide', teardownApp, { once: true })
+  // En el móvil el sistema puede cerrar la pestaña sin lanzar `pagehide`.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') saveSession()
+  })
 
   // Prettier se carga bajo demanda en la primera llamada a formatCode().
   // Los workers de preparación y ejecución se precalientan en paralelo mientras

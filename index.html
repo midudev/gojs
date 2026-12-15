@@ -4,124 +4,23 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GoJS — JavaScript and TypeScript playground</title>
+  <title>GoJS — Free Online JavaScript &amp; TypeScript Playground</title>
   <meta name="description"
-    content="A free, open-source JavaScript and TypeScript scratchpad with inline values, statement timings, real Node.js, and local AI.">
-  <meta name="keywords" content="JavaScript, TypeScript, Playground, REPL, Monaco, Node.js, local AI">
+    content="Run JavaScript and TypeScript in your browser and see every value beside your code. Free and open source, with real Node.js on desktop and local AI.">
   <meta name="author" content="midudev">
-  <meta name="robots" content="index, follow">
-  <meta name="google" content="notranslate">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
   <link rel="canonical" href="https://gojs.app/" />
-  <link rel="icon" href="/gojs.webp" type="image/webp" />
-  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+  <link rel="icon" href="/favicon.ico" sizes="32x32" />
+  <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
   <link rel="manifest" href="/site.webmanifest" />
   <meta name="theme-color" content="#282a36" />
 
-  <!-- Critical CSS: paint the dark background on the FIRST frame so the webview
-       does not flash white before the stylesheet loads. -->
-  <style>
-    html { background-color: #121212; color-scheme: dark; }
-    /* Workbench chrome color. It lives here (not in style.css) because the app
-       shell must paint it on the very first frame. */
-    :root { --wb-bg: color-mix(in srgb, var(--editor-background, #282a36) 80%, #000); }
-    :root[data-theme-type='light'] { --wb-bg: color-mix(in srgb, var(--editor-background, #ffffff) 95%, #000); }
-    html[data-shell='app'] { background-color: var(--wb-bg); }
-    html:not([data-styles-ready]) body { visibility: hidden; }
-    html:not([data-styles-ready]) .site-header { transition: none !important; }
-    html[data-shell='app'] #landing,
-    html[data-shell='landing'] #app { display: none !important; }
-  </style>
-  <script>
-    (function () {
-      var isDesktop = '__TAURI_INTERNALS__' in window
-      var isPlaygroundRoute = location.pathname.indexOf('/app') === 0
-      document.documentElement.dataset.shell = isDesktop || isPlaygroundRoute ? 'app' : 'landing'
-      // The landing restores its own scroll position once its stylesheet is in
-      // (see entry.ts). The browser would restore it against the unstyled page
-      // and land somewhere else.
-      if (!isDesktop && !isPlaygroundRoute && 'scrollRestoration' in history) history.scrollRestoration = 'manual'
-    })()
-  </script>
-  <link rel="preload" href="/fonts/jetbrains-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="/src/fonts.css" />
-  <!-- Theme anti-flash: before painting, apply the saved theme's real UI palette
-       (cached by main.ts after each theme change) so the first frame already has
-       the final colors. Tabs and the editor stay hidden until Monaco paints
-       highlighted code; main.ts reveals them all at once. -->
-  <script>
-    (function () {
-      var root = document.documentElement
-      if (root.dataset.shell !== 'app') return
-      root.dataset.workbenchPending = ''
-      setTimeout(function () { delete root.dataset.workbenchPending }, 4000)
-
-      var DEFAULT_THEME = 'dracula'
-      var BG = {
-        'vitesse-dark': ['#121212', 'dark'],
-        'vitesse-light': ['#ffffff', 'light'],
-        'github-dark': ['#24292e', 'dark'],
-        'github-light': ['#ffffff', 'light'],
-        'dracula': ['#282A36', 'dark'],
-        'monokai': ['#272822', 'dark'],
-        'nord': ['#2e3440', 'dark'],
-        'tokyo-night': ['#1a1b26', 'dark'],
-        'one-dark-pro': ['#282c34', 'dark']
-      }
-      // Default theme palette, so first-time visitors also get final colors.
-      var DEFAULT_PALETTE = {
-        '--editor-background': 'rgb(40, 42, 54)',
-        '--color-bg-primary': '#282A36',
-        '--color-bg-secondary': '#21222C',
-        '--color-bg-tertiary': '#282A36',
-        '--color-border': '#191A21',
-        '--color-text-primary': '#F8F8F2',
-        '--color-text-secondary': '#bababa',
-        '--color-accent': '#FF79C6',
-        '--wb-active-border': '#FF79C6',
-        '--color-accent-hover': '#29b6f6',
-        '--color-success': '#50FA7B',
-        '--color-error': '#FF5555',
-        '--color-warning': '#F1FA8C',
-        '--color-info': '#BD93F9',
-        '--editor-scrollbar-thumb': 'rgba(121, 121, 121, 0.4)',
-        '--editor-scrollbar-thumb-hover': 'rgba(100, 100, 100, 0.7)',
-        '--editor-scrollbar-thumb-active': 'rgba(191, 191, 191, 0.4)',
-        '--console-text-primary': '#F8F8F2',
-        '--console-text-secondary': '#6272A4',
-        '--editor-line-number-foreground': '#6272A4',
-        '--theme-string': '#F1FA8C',
-        '--theme-number': '#BD93F9',
-        '--theme-keyword': '#FF79C6',
-        '--theme-comment': '#6272A4',
-        '--theme-function': '#50FA7B',
-        '--theme-boolean': '#FF79C6',
-        '--theme-property': '#8BE9FD',
-        '--theme-mtk14': 'rgb(189, 147, 249)',
-        '--surface-accent-foreground': '#000000'
-      }
-      try {
-        var embedMode = new URLSearchParams(location.search).get('embed')
-        var isLandingEmbed = embedMode === 'landing' || embedMode === 'showcase' || embedMode === 'agent-demo'
-        if (isLandingEmbed) root.dataset.embed = embedMode
-        var theme = DEFAULT_THEME
-        var raw = localStorage.getItem('xjs-settings')
-        if (raw && !isLandingEmbed) {
-          var saved = JSON.parse(raw)
-          if (saved && typeof saved.theme === 'string' && BG[saved.theme]) theme = saved.theme
-        }
-        var entry = BG[theme]
-        var vars = { '--editor-background': entry[0], '--color-bg-primary': entry[0] }
-        var cached = JSON.parse(localStorage.getItem('gojs.theme-palette.v1') || 'null')
-        if (cached && !isLandingEmbed && cached.theme === theme && cached.vars) vars = cached.vars
-        else if (theme === DEFAULT_THEME) vars = DEFAULT_PALETTE
-        root.dataset.theme = theme
-        root.dataset.themeType = entry[1]
-        root.style.colorScheme = entry[1]
-        for (var name in vars) root.style.setProperty(name, vars[name])
-      } catch (e) {}
-    })()
-  </script>
+  <!-- The desktop app opens /app/index.html. Anything that still lands here goes there. -->
+  <script>if ('__TAURI_INTERNALS__' in window) location.replace('/app/index.html')</script>
+  <!-- The production build inlines this file (see scripts/vite-html.mjs), so the
+       first paint needs no other request. -->
+  <link rel="stylesheet" href="/src/landing.css" />
 
   <!-- Open Graph -->
   <meta property="og:title" content="GoJS — Write JavaScript. See the Answer." />
@@ -129,958 +28,361 @@
     content="A scratchpad that answers back. Inline values, timings, TypeScript, real Node.js, and local AI." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://gojs.app/" />
-  <meta property="og:image" content="https://gojs.app/og.webp" />
-  <meta property="og:image:type" content="image/webp" />
+  <meta property="og:image" content="https://gojs.app/og.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="The GoJS playground showing code, inline results and the AI assistant side by side." />
-  <meta property="og:site_name" content="GoJS.app" />
+  <meta property="og:image:alt" content="The GoJS playground showing TypeScript code with every value next to its line." />
+  <meta property="og:site_name" content="GoJS" />
   <meta property="og:locale" content="en_US" />
 
   <!-- Twitter Cards -->
   <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:creator" content="@midudev" />
   <meta name="twitter:title" content="GoJS — Write JavaScript. See the Answer." />
   <meta name="twitter:description"
     content="A scratchpad that answers back. Inline values, timings, TypeScript, real Node.js, and local AI." />
-  <meta name="twitter:image" content="https://gojs.app/og.webp" />
-  <meta name="twitter:image:alt" content="The GoJS playground showing code, inline results and the AI assistant side by side." />
+  <meta name="twitter:image" content="https://gojs.app/og.jpg" />
+  <meta name="twitter:image:alt" content="The GoJS playground showing TypeScript code with every value next to its line." />
 
   <!-- Structured Data -->
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    "name": "GoJS.app",
-    "applicationCategory": "DeveloperApplication",
-    "operatingSystem": "Web",
-    "url": "https://gojs.app/",
-    "image": "/gojs.webp",
-    "description": "A free, open-source JavaScript and TypeScript scratchpad with inline values, statement timings, real Node.js, and local AI.",
-    "author": {
-      "@type": "Person",
-      "name": "midudev"
-    }
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://gojs.app/#website",
+        "name": "GoJS",
+        "alternateName": ["GoJS.app", "GoJS Playground"],
+        "url": "https://gojs.app/",
+        "inLanguage": "en",
+        "publisher": { "@id": "https://midu.dev/#person" }
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://gojs.app/#app",
+        "name": "GoJS",
+        "description": "A free, open-source JavaScript and TypeScript playground with inline values, statement timings, real Node.js on desktop, and local AI.",
+        "url": "https://gojs.app/",
+        "image": "https://gojs.app/icon-512.png",
+        "screenshot": "https://gojs.app/og.jpg",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Web, macOS, Windows, Linux",
+        "softwareVersion": "%APP_VERSION%",
+        "downloadUrl": "https://github.com/midudev/gojs/releases/latest",
+        "license": "https://opensource.org/license/mit",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": 0, "priceCurrency": "EUR" },
+        "featureList": [
+          "Run JavaScript and TypeScript in the browser",
+          "Inline values for every expression",
+          "Execution time per statement",
+          "TypeScript IntelliSense without configuration",
+          "Native Node.js runtime and npm packages on desktop",
+          "On-device AI assistant",
+          "Version history and diffs"
+        ],
+        "author": { "@id": "https://midu.dev/#person" },
+        "sameAs": "https://github.com/midudev/gojs"
+      },
+      {
+        "@type": "Person",
+        "@id": "https://midu.dev/#person",
+        "name": "midudev",
+        "url": "https://midu.dev/"
+      }
+    ]
   }
   </script>
+  <!-- Fetch the app document as soon as a link to it is hovered or pressed. -->
+  <script type="speculationrules">
+  { "prefetch": [{ "where": { "href_matches": "/app/" }, "eagerness": "moderate" }] }
+  </script>
+  <script type="module" src="/src/landing.ts"></script>
 </head>
 
 <body>
-  <div id="landing">
-    <header class="site-header">
-      <a class="brand" href="/" aria-label="GoJS home">
-        <img src="/gojs.webp" alt="" width="30" height="30">
-        <span>gojs<span class="brand-cursor">_</span></span>
-      </a>
-      <nav class="site-nav" aria-label="Main navigation">
-        <a href="#playground">Playground</a>
-        <a href="#features">Why GoJS</a>
-        <a href="#pricing">Pricing</a>
-        <a href="#desktop">Desktop</a>
-        <a href="https://github.com/midudev/gojs" target="_blank" rel="noopener noreferrer">GitHub</a>
-      </nav>
-      <a class="nav-cta" href="/app/">Open app</a>
-    </header>
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="GoJS home">
+      <img src="/gojs-96.webp" alt="" width="30" height="30">
+      <span>gojs<span class="brand-cursor">_</span></span>
+    </a>
+    <nav class="site-nav" aria-label="Main navigation">
+      <a href="#playground">Playground</a>
+      <a href="#features">Why GoJS</a>
+      <a href="#pricing">Pricing</a>
+      <a href="#desktop">Desktop</a>
+      <a href="https://github.com/midudev/gojs" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </nav>
+    <a class="nav-cta" href="/app/">Open app</a>
+  </header>
 
-    <main>
-      <section class="hero" aria-labelledby="hero-title">
-        <div class="hero-field" aria-hidden="true"><canvas></canvas></div>
-        <div class="hero-copy">
-          <h1 id="hero-title" class="intro">
-            Write JavaScript.<br><span class="hero-answer">See the <span class="nowrap">answer.<i class="pixel-cursor" aria-hidden="true"></i></span></span>
-          </h1>
-          <p class="hero-description intro intro-delay-1">
-            A free, open-source scratchpad that answers back. Values beside your code, timings on every
-            statement, TypeScript intelligence, real Node.js, and AI that runs on your machine.
-          </p>
-          <div class="hero-actions intro intro-delay-2">
-            <a class="button button-primary" href="/app/">Start coding <svg class="pixel-arrow" viewBox="0 0 7 7" aria-hidden="true"><path d="M0 3h6v1H0zM3 1h1v1H3zM4 2h1v1H4zM4 4h1v1H4zM3 5h1v1H3z"/></svg></a>
-            <a id="download-cta" class="button button-outline" href="#desktop">
-              <svg class="pixel-download" viewBox="0 0 7 7" aria-hidden="true"><path d="M3 0h1v5H3zM1 3h1v1H1zM5 3h1v1H5zM2 4h1v1H2zM4 4h1v1H4zM3 5h1v1H3zM0 6h7v1H0z"/></svg><span id="download-label">Download the desktop app</span>
-            </a>
-          </div>
-          <p id="download-meta" class="hero-note intro intro-delay-2">
-            Free for macOS, Windows, and Linux · <a href="#desktop">All downloads</a>
-          </p>
+  <main>
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-field" aria-hidden="true"><canvas></canvas></div>
+      <div class="hero-copy">
+        <h1 id="hero-title" class="intro">
+          Write JavaScript.<br><span class="hero-answer">See the <span class="nowrap">answer.<i class="pixel-cursor" aria-hidden="true"></i></span></span>
+        </h1>
+        <p class="hero-description intro intro-delay-1">
+          A free, open-source scratchpad that answers back. Values beside your code, timings on every
+          statement, TypeScript intelligence, real Node.js, and AI that runs on your machine.
+        </p>
+        <div class="hero-actions intro intro-delay-2">
+          <a class="button button-primary" href="/app/">Start coding <svg class="pixel-arrow" viewBox="0 0 7 7" aria-hidden="true"><path d="M0 3h6v1H0zM3 1h1v1H3zM4 2h1v1H4zM4 4h1v1H4zM3 5h1v1H3z"/></svg></a>
+          <a id="download-cta" class="button button-outline" href="#desktop">
+            <svg class="pixel-download" viewBox="0 0 7 7" aria-hidden="true"><path d="M3 0h1v5H3zM1 3h1v1H1zM5 3h1v1H5zM2 4h1v1H2zM4 4h1v1H4zM3 5h1v1H3zM0 6h7v1H0z"/></svg><span id="download-label">Download the desktop app</span>
+          </a>
         </div>
+        <p id="download-meta" class="hero-note intro intro-delay-2">
+          Free for macOS, Windows, and Linux · <a href="#desktop">All downloads</a>
+        </p>
+      </div>
 
-        <div class="product-stage intro intro-delay-1" id="playground">
-          <div class="app-window">
-            <div class="demo-chrome">
-              <span class="traffic-lights" aria-hidden="true"><i></i><i></i><i></i></span>
-              <p>Edit a number. Every expression answers back.</p>
-              <a href="/app/">Open full app <span aria-hidden="true">↗</span></a>
-            </div>
-            <iframe id="showcase-frame" class="live-app-frame" data-src="/app/?embed=showcase"
-              title="Interactive GoJS playground" loading="lazy"></iframe>
+      <div class="product-stage intro intro-delay-1" id="playground">
+        <div class="app-window">
+          <div class="demo-chrome">
+            <span class="traffic-lights" aria-hidden="true"><i></i><i></i><i></i></span>
+            <p>Edit a number. Every expression answers back.</p>
+            <a href="/app/">Open full app <span aria-hidden="true">↗</span></a>
           </div>
+          <iframe id="showcase-frame" class="live-app-frame" data-src="/app/?embed=showcase"
+            title="Interactive GoJS playground" loading="lazy"></iframe>
         </div>
-      </section>
+      </div>
+    </section>
 
-      <section class="manifesto" aria-label="Product promise">
-        <p>No license key.</p><p>No cloud required.</p><p>No context switching.</p>
-      </section>
+    <section class="manifesto" aria-label="Product promise">
+      <p>No license key.</p><p>No cloud required.</p><p>No context switching.</p>
+    </section>
 
-      <section class="languages" aria-labelledby="languages-title">
-        <h2 id="languages-title">JavaScript at the core.<br><span>Everything else included.</span></h2>
-        <div class="language-grid">
-          <article class="language-item">
-            <div class="pixel-logo">
-              <img src="/language-javascript.svg" alt="JavaScript logo" width="160" height="160">
-              <canvas aria-hidden="true"></canvas>
-            </div>
-            <h3>JavaScript</h3>
-            <p>Runs instantly in a browser sandbox.</p>
-          </article>
-          <article class="language-item">
-            <div class="pixel-logo">
-              <img src="/language-typescript.svg" alt="TypeScript logo" width="160" height="160">
-              <canvas aria-hidden="true"></canvas>
-            </div>
-            <h3>TypeScript</h3>
-            <p>Types and IntelliSense, no config.</p>
-          </article>
-          <article class="language-item">
-            <div class="pixel-logo">
-              <img src="/language-nodejs.svg" alt="Node.js logo" width="160" height="182">
-              <canvas aria-hidden="true"></canvas>
-            </div>
-            <h3>Node.js</h3>
-            <p>A native runtime on desktop.</p>
-          </article>
-        </div>
-      </section>
-
-      <section class="features" id="features" aria-label="Why GoJS">
-        <article class="feature feature-inline">
-          <div class="feature-copy">
-            <p class="feature-label">// browser sandbox</p>
-            <h3>Every line<br>answers back.</h3>
-            <p>Top-level expressions reveal their values automatically. Statement timings live in the gutter.
-              No logging ritual. No guessing what happened.</p>
+    <section class="languages" aria-labelledby="languages-title">
+      <h2 id="languages-title">JavaScript at the core.<br><span>Everything else included.</span></h2>
+      <div class="language-grid">
+        <article class="language-item">
+          <div class="pixel-logo">
+            <img loading="lazy" src="/language-javascript.svg" alt="JavaScript logo" width="160" height="160">
+            <canvas aria-hidden="true"></canvas>
           </div>
-          <div class="code-specimen" aria-label="Example of inline results">
-            <div class="specimen-head"><span>experiment.ts</span><span class="specimen-status">auto-run on</span></div>
-            <ol>
-              <li><code><b>const</b> prices = [12, 19, 8]</code><output>0.1 ms</output></li>
-              <li><code>prices.map(n <i>=&gt;</i> n * 1.21)</code><output>[14.52, 22.99, 9.68]</output></li>
-              <li><code>Math.max(...prices)</code><output>19</output></li>
-              <li><code><b>new</b> Set(prices).size</code><output>3</output></li>
-            </ol>
-          </div>
+          <h3>JavaScript</h3>
+          <p>Runs instantly in a browser sandbox.</p>
         </article>
-
-        <article class="feature feature-node">
-          <div class="feature-copy">
-            <p class="feature-label">// gojs desktop</p>
-            <h3>Browser speed.<br>Real Node power.</h3>
-            <p>Start in an isolated Web Worker. Switch to the bundled Node.js 26 runtime when you need files,
-              processes, networking, or actual npm packages.</p>
+        <article class="language-item">
+          <div class="pixel-logo">
+            <img loading="lazy" src="/language-typescript.svg" alt="TypeScript logo" width="160" height="160">
+            <canvas aria-hidden="true"></canvas>
           </div>
-          <div class="runtime-terminal" data-runtime="node">
-            <div class="runtime-tabs" aria-hidden="true">
-              <span class="runtime-tab-browser">Browser</span><span class="runtime-tab-node">Node.js 26</span>
-            </div>
-            <pre><code><i>import</i> { readFile } <i>from</i> <b>'node:fs/promises'</b>
+          <h3>TypeScript</h3>
+          <p>Types and IntelliSense, no config.</p>
+        </article>
+        <article class="language-item">
+          <div class="pixel-logo">
+            <img loading="lazy" src="/language-nodejs.svg" alt="Node.js logo" width="160" height="182">
+            <canvas aria-hidden="true"></canvas>
+          </div>
+          <h3>Node.js</h3>
+          <p>A native runtime on desktop.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="features" id="features" aria-label="Why GoJS">
+      <article class="feature feature-inline">
+        <div class="feature-copy">
+          <p class="feature-label">// browser sandbox</p>
+          <h2>Every line<br>answers back.</h2>
+          <p>Top-level expressions reveal their values automatically. Statement timings live in the gutter.
+            No logging ritual. No guessing what happened.</p>
+        </div>
+        <div class="code-specimen" aria-label="Example of inline results">
+          <div class="specimen-head"><span>experiment.ts</span><span class="specimen-status">auto-run on</span></div>
+          <ol>
+            <li><code><b>const</b> prices = [12, 19, 8]</code><output>0.1 ms</output></li>
+            <li><code>prices.map(n <i>=&gt;</i> n * 1.21)</code><output>[14.52, 22.99, 9.68]</output></li>
+            <li><code>Math.max(...prices)</code><output>19</output></li>
+            <li><code><b>new</b> Set(prices).size</code><output>3</output></li>
+          </ol>
+        </div>
+      </article>
+
+      <article class="feature feature-node">
+        <div class="feature-copy">
+          <p class="feature-label">// gojs desktop</p>
+          <h2>Browser speed.<br>Real Node power.</h2>
+          <p>Start in an isolated Web Worker. Switch to the bundled Node.js 26 runtime when you need files,
+            processes, networking, or actual npm packages.</p>
+        </div>
+        <div class="runtime-terminal" data-runtime="node">
+          <div class="runtime-tabs" aria-hidden="true">
+            <span class="runtime-tab-browser">Browser</span><span class="runtime-tab-node">Node.js 26</span>
+          </div>
+          <pre><code><i>import</i> { readFile } <i>from</i> <b>'node:fs/promises'</b>
 
 <i>const</i> packageJson = JSON.parse(
   <i>await</i> readFile(<b>'./package.json'</b>, <b>'utf8'</b>)
 )
 
 packageJson.name</code></pre>
-            <div class="terminal-result">
-              <p class="result-browser">node:fs needs the Node.js runtime</p>
-              <p class="result-node"><span>"my-experiment"</span><small>2.4 ms</small></p>
-            </div>
+          <div class="terminal-result">
+            <p class="result-browser">node:fs needs the Node.js runtime</p>
+            <p class="result-node"><span>"my-experiment"</span><small>2.4 ms</small></p>
           </div>
+        </div>
+      </article>
+
+      <article class="feature feature-ai">
+        <div class="feature-copy">
+          <p class="feature-label">// local ai</p>
+          <h2>AI that stays<br>with you.</h2>
+          <p>Explain, refactor, and fix code with on-device models. GoJS supports Chrome's Prompt API,
+            WebLLM in the browser, and llama.cpp on desktop.</p>
+          <p class="feature-footnote">Models download once. After that, inference happens on your machine.</p>
+        </div>
+        <div class="ai-specimen">
+          <div class="agent-demo-label" aria-hidden="true">Simulated agent, real GoJS UI</div>
+          <div id="agent-demo-loader" class="agent-demo-loader">
+            <div class="loader-code" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+            <p>Preparing the local agent…</p>
+          </div>
+          <iframe id="agent-demo-frame" class="agent-demo-frame" data-src="/app/?embed=agent-demo"
+            title="Simulated GoJS agent editing a TypeScript file" loading="lazy"></iframe>
+        </div>
+      </article>
+
+      <article class="feature feature-history">
+        <div class="feature-copy">
+          <p class="feature-label">// workspace memory</p>
+          <h2>Experiments<br>with a memory.</h2>
+          <p>Tabs survive reloads. Runs become versions. Compare a diff, restore an idea, and keep moving
+            without turning every thought into a repository.</p>
+        </div>
+        <ol class="history-specimen" aria-label="Example version history">
+          <li><strong>Current</strong><small>just now</small><em>+4 −1</em></li>
+          <li><strong>Auto snapshot</strong><small>2 min ago</small><em>+8 −3</em></li>
+          <li><strong>First run</strong><small>8 min ago</small><em>initial</em></li>
+        </ol>
+      </article>
+    </section>
+
+    <section class="pricing" id="pricing" aria-labelledby="pricing-title">
+      <header class="pricing-heading">
+        <h2 id="pricing-title">Choose your plan.<br><span>They all cost nothing.</span></h2>
+        <p>No trials, locked features, usage limits, or surprise invoices. GoJS is free and open
+          source, and it is staying that way.</p>
+      </header>
+
+      <div class="pricing-grid">
+        <article class="plan">
+          <p class="plan-status">Available now</p>
+          <h3>Browser</h3>
+          <p class="price"><strong>0€</strong><small>forever</small></p>
+          <p>Open the playground and start experimenting immediately.</p>
+          <ul>
+            <li>JavaScript and TypeScript</li>
+            <li>Inline values and timings</li>
+            <li>Local browser AI</li>
+          </ul>
+          <a class="button button-primary" href="/app/">Start coding <svg class="pixel-arrow" viewBox="0 0 7 7" aria-hidden="true"><path d="M0 3h6v1H0zM3 1h1v1H3zM4 2h1v1H4zM4 4h1v1H4zM3 5h1v1H3z"/></svg></a>
         </article>
 
-        <article class="feature feature-ai">
-          <div class="feature-copy">
-            <p class="feature-label">// local ai</p>
-            <h3>AI that stays<br>with you.</h3>
-            <p>Explain, refactor, and fix code with on-device models. GoJS supports Chrome's Prompt API,
-              WebLLM in the browser, and llama.cpp on desktop.</p>
-            <p class="feature-footnote">Models download once. After that, inference happens on your machine.</p>
-          </div>
-          <div class="ai-specimen">
-            <div class="agent-demo-label" aria-hidden="true">Simulated agent, real GoJS UI</div>
-            <div id="agent-demo-loader" class="agent-demo-loader">
-              <div class="loader-code" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-              <p>Preparing the local agent…</p>
-            </div>
-            <iframe id="agent-demo-frame" class="agent-demo-frame" data-src="/app/?embed=agent-demo"
-              title="Simulated GoJS agent editing a TypeScript file" loading="lazy"></iframe>
-          </div>
+        <article class="plan plan-featured">
+          <p class="plan-status">Available now</p>
+          <h3>Native</h3>
+          <p class="price"><strong>0€</strong><small>forever</small></p>
+          <p>Everything in the browser, plus the power of your machine.</p>
+          <ul>
+            <li>Native Node.js runtime</li>
+            <li>Local files and npm packages</li>
+            <li>On-device AI models</li>
+          </ul>
+          <a class="button button-primary" href="#desktop">Download for free <svg class="pixel-download" viewBox="0 0 7 7" aria-hidden="true"><path d="M3 0h1v5H3zM1 3h1v1H1zM5 3h1v1H5zM2 4h1v1H2zM4 4h1v1H4zM3 5h1v1H3zM0 6h7v1H0z"/></svg></a>
         </article>
 
-        <article class="feature feature-history">
-          <div class="feature-copy">
-            <p class="feature-label">// workspace memory</p>
-            <h3>Experiments<br>with a memory.</h3>
-            <p>Tabs survive reloads. Runs become versions. Compare a diff, restore an idea, and keep moving
-              without turning every thought into a repository.</p>
-          </div>
-          <ol class="history-specimen" aria-label="Example version history">
-            <li><strong>Current</strong><small>just now</small><em>+4 −1</em></li>
-            <li><strong>Auto snapshot</strong><small>2 min ago</small><em>+8 −3</em></li>
-            <li><strong>First run</strong><small>8 min ago</small><em>initial</em></li>
-          </ol>
+        <article class="plan">
+          <p class="plan-status">MIT license</p>
+          <h3>Everything</h3>
+          <p class="price"><strong>0€</strong><small>forever</small></p>
+          <p>Use it, inspect it, change it, and build on top of it.</p>
+          <ul>
+            <li>Every feature included</li>
+            <li>No account or license key</li>
+            <li>Source code on GitHub</li>
+          </ul>
+          <a class="button button-outline" href="https://github.com/midudev/gojs" target="_blank"
+            rel="noopener noreferrer"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg> View the source</a>
         </article>
-      </section>
-
-      <section class="pricing" id="pricing" aria-labelledby="pricing-title">
-        <header class="pricing-heading">
-          <h2 id="pricing-title">Choose your plan.<br><span>They all cost nothing.</span></h2>
-          <p>No trials, locked features, usage limits, or surprise invoices. GoJS is free and open
-            source, and it is staying that way.</p>
-        </header>
-
-        <div class="pricing-grid">
-          <article class="plan">
-            <p class="plan-status">Available now</p>
-            <h3>Browser</h3>
-            <p class="price"><strong>0€</strong><small>forever</small></p>
-            <p>Open the playground and start experimenting immediately.</p>
-            <ul>
-              <li>JavaScript and TypeScript</li>
-              <li>Inline values and timings</li>
-              <li>Local browser AI</li>
-            </ul>
-            <a class="button button-primary" href="/app/">Start coding <svg class="pixel-arrow" viewBox="0 0 7 7" aria-hidden="true"><path d="M0 3h6v1H0zM3 1h1v1H3zM4 2h1v1H4zM4 4h1v1H4zM3 5h1v1H3z"/></svg></a>
-          </article>
-
-          <article class="plan plan-featured">
-            <p class="plan-status">Available now</p>
-            <h3>Native</h3>
-            <p class="price"><strong>0€</strong><small>forever</small></p>
-            <p>Everything in the browser, plus the power of your machine.</p>
-            <ul>
-              <li>Native Node.js runtime</li>
-              <li>Local files and npm packages</li>
-              <li>On-device AI models</li>
-            </ul>
-            <a class="button button-primary" href="#desktop">Download for free <svg class="pixel-download" viewBox="0 0 7 7" aria-hidden="true"><path d="M3 0h1v5H3zM1 3h1v1H1zM5 3h1v1H5zM2 4h1v1H2zM4 4h1v1H4zM3 5h1v1H3zM0 6h7v1H0z"/></svg></a>
-          </article>
-
-          <article class="plan">
-            <p class="plan-status">MIT license</p>
-            <h3>Everything</h3>
-            <p class="price"><strong>0€</strong><small>forever</small></p>
-            <p>Use it, inspect it, change it, and build on top of it.</p>
-            <ul>
-              <li>Every feature included</li>
-              <li>No account or license key</li>
-              <li>Source code on GitHub</li>
-            </ul>
-            <a class="button button-outline" href="https://github.com/midudev/gojs" target="_blank"
-              rel="noopener noreferrer"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg> View the source</a>
-          </article>
-        </div>
-
-        <div class="sponsor">
-          <p><strong>Want to pay anyway?</strong> Sponsor midudev with whatever GoJS is worth to you.
-            Entirely optional. The product stays free for everyone.</p>
-          <a class="button button-outline" href="https://github.com/sponsors/midudev" target="_blank"
-            rel="noopener noreferrer">Sponsor <span aria-hidden="true">♥</span></a>
-        </div>
-      </section>
-
-      <section class="desktop" id="desktop" aria-labelledby="desktop-title">
-        <div class="desktop-copy">
-          <p class="feature-label">// available now</p>
-          <h2 id="desktop-title">Your machine.<br>Your runtime.<br><span>Your code.</span></h2>
-          <p>Go beyond the browser with native Node.js, npm, local files, and on-device AI.</p>
-          <div class="desktop-actions">
-            <a id="download-cta-bottom" class="button button-primary" href="https://github.com/midudev/gojs/releases/latest" target="_blank"
-              rel="noopener noreferrer"><span id="download-label-bottom">See all downloads</span> <svg class="pixel-download" viewBox="0 0 7 7" aria-hidden="true"><path d="M3 0h1v5H3zM1 3h1v1H1zM5 3h1v1H5zM2 4h1v1H2zM4 4h1v1H4zM3 5h1v1H3zM0 6h7v1H0z"/></svg></a>
-            <a class="button button-outline" href="/app/">Use the web app</a>
-          </div>
-          <p class="install-note">
-            Early builds are not code signed yet. On macOS, allow GoJS once in
-            <strong>System Settings → Privacy &amp; Security</strong>. On Windows, choose
-            <strong>More info → Run anyway</strong>.
-            <a href="https://github.com/midudev/gojs/releases/latest" target="_blank" rel="noopener noreferrer">Release notes ↗</a>
-          </p>
-        </div>
-        <ul class="platform-list" aria-label="Desktop downloads">
-          <li>
-            <img src="/platform-apple.svg" alt="" width="28" height="34"><strong>macOS</strong>
-            <span class="platform-downloads">
-              <a href="https://github.com/midudev/gojs/releases/latest/download/GoJS-macOS-arm64.dmg">Apple Silicon</a>
-              <a href="https://github.com/midudev/gojs/releases/latest/download/GoJS-macOS-x64.dmg">Intel</a>
-            </span>
-          </li>
-          <li>
-            <img src="/platform-windows.svg" alt="" width="30" height="30"><strong>Windows</strong>
-            <span class="platform-downloads">
-              <a href="https://github.com/midudev/gojs/releases/latest/download/GoJS-Windows-x64-setup.exe">Installer</a>
-              <a href="https://github.com/midudev/gojs/releases/latest/download/GoJS-Windows-x64.msi">MSI</a>
-            </span>
-          </li>
-          <li>
-            <img src="/platform-linux.svg" alt="" width="30" height="35"><strong>Linux</strong>
-            <span class="platform-downloads">
-              <a href="https://github.com/midudev/gojs/releases/latest/download/GoJS-Linux-x64.AppImage">AppImage</a>
-              <a href="https://github.com/midudev/gojs/releases/latest/download/GoJS-Linux-x64.deb">.deb</a>
-              <a href="https://github.com/midudev/gojs/releases/latest/download/GoJS-Linux-x64.rpm">.rpm</a>
-            </span>
-          </li>
-        </ul>
-      </section>
-
-      <section class="final-cta" aria-labelledby="final-title">
-        <div class="sunrise-field" aria-hidden="true"><canvas></canvas></div>
-        <h2 id="final-title">Your next scratch file<br>deserves better.</h2>
-        <a class="button button-primary button-large" href="/app/">Open GoJS <svg class="pixel-arrow" viewBox="0 0 7 7" aria-hidden="true"><path d="M0 3h6v1H0zM3 1h1v1H3zM4 2h1v1H4zM4 4h1v1H4zM3 5h1v1H3z"/></svg></a>
-      </section>
-    </main>
-
-    <footer class="site-footer">
-      <a class="brand" href="/" aria-label="GoJS home">
-        <img src="/gojs.webp" alt="" width="24" height="24"><span>gojs_</span>
-      </a>
-      <p>Free and open source, built by <a href="https://midu.dev" target="_blank" rel="noopener noreferrer">midudev</a>.</p>
-      <div>
-        <a href="/app/">Web app</a>
-        <a href="https://github.com/midudev/gojs" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a href="https://github.com/midudev/gojs/issues/new" target="_blank" rel="noopener noreferrer">Report a bug</a>
       </div>
-    </footer>
-  </div>
 
-  <div id="app">
-    <!-- Solo desktop (franja arrastrable con los semáforos de macOS) y el demo del
-         agente del landing (marco con logo). En la web la app no tiene barra de título. -->
-    <header class="header" data-tauri-drag-region>
-      <a class="header-home-link" href="/" target="_top" aria-label="Back to GoJS home">
-        <img src="/gojs.webp" alt="" class="header-logo" width="18" height="18" decoding="async">
-      </a>
-      <span class="window-title" data-tauri-drag-region>GoJS</span>
-    </header>
+      <div class="sponsor">
+        <p><strong>Want to pay anyway?</strong> Sponsor midudev with whatever GoJS is worth to you.
+          Entirely optional. The product stays free for everyone.</p>
+        <a class="button button-outline" href="https://github.com/sponsors/midudev" target="_blank"
+          rel="noopener noreferrer">Sponsor <span aria-hidden="true">♥</span></a>
+      </div>
+    </section>
 
-    <div class="workbench">
-    <main class="main-content">
-      <resize-panels style="height: 100%;" responsive-config='{
-        "default": "vertical",
-        "breakpoints": [
-          {
-            "query": "(min-width: 768px)",
-            "orientation": "horizontal"
-          }
-        ]
-      }'>
-        <div class="editor-panel">
-          <div class="editor-titlebar">
-            <div class="tabs-container">
-              <!-- Tabs are rendered here. -->
-            </div>
-            <div class="editor-actions" aria-label="Editor actions" role="toolbar">
-              <button id="autorun-toggle-button" class="icon-button editor-action" type="button" aria-label="Pause auto-run" aria-pressed="true">
-                <svg id="pause-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                  stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                  <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-                  <path d="M6 5m0 1a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1z" />
-                  <path d="M14 5m0 1a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1z" />
-                </svg>
-                <svg id="play-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                  stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" hidden>
-                  <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-                  <path d="M7 4v16l13 -8z" />
-                </svg>
-              </button>
-              <button id="runtime-toggle-button" class="icon-button editor-action runtime-toggle" type="button" hidden
-                title="Runtime: Browser sandbox" aria-label="Switch execution runtime">
-                <span id="runtime-browser-icon" class="runtime-web-icon" aria-hidden="true">
-                  <span class="runtime-language-logo runtime-language-logo-js">JS</span>
-                  <span class="runtime-language-logo runtime-language-logo-ts">TS</span>
-                </span>
-                <svg id="runtime-node-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 256 292"
-                  xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" hidden>
-                  <defs>
-                    <linearGradient id="nodejs__a" x1="68.188%" x2="27.823%" y1="17.487%" y2="89.755%">
-                      <stop offset="0%" stop-color="#41873F" />
-                      <stop offset="32.88%" stop-color="#418B3D" />
-                      <stop offset="63.52%" stop-color="#419637" />
-                      <stop offset="93.19%" stop-color="#3FA92D" />
-                      <stop offset="100%" stop-color="#3FAE2A" />
-                    </linearGradient>
-                    <linearGradient id="nodejs__c" x1="43.277%" x2="159.245%" y1="55.169%" y2="-18.306%">
-                      <stop offset="13.76%" stop-color="#41873F" />
-                      <stop offset="40.32%" stop-color="#54A044" />
-                      <stop offset="71.36%" stop-color="#66B848" />
-                      <stop offset="90.81%" stop-color="#6CC04A" />
-                    </linearGradient>
-                    <linearGradient id="nodejs__f" x1="-4.389%" x2="101.499%" y1="49.997%" y2="49.997%">
-                      <stop offset="9.192%" stop-color="#6CC04A" />
-                      <stop offset="28.64%" stop-color="#66B848" />
-                      <stop offset="59.68%" stop-color="#54A044" />
-                      <stop offset="86.24%" stop-color="#41873F" />
-                    </linearGradient>
-                    <path id="nodejs__b"
-                      d="M134.923 1.832c-4.344-2.443-9.502-2.443-13.846 0L6.787 67.801C2.443 70.244 0 74.859 0 79.745v132.208c0 4.887 2.715 9.502 6.787 11.945l114.29 65.968c4.344 2.444 9.502 2.444 13.846 0l114.29-65.968c4.344-2.443 6.787-7.058 6.787-11.945V79.745c0-4.886-2.715-9.501-6.787-11.944L134.923 1.832Z" />
-                    <path id="nodejs__e"
-                      d="M134.923 1.832c-4.344-2.443-9.502-2.443-13.846 0L6.787 67.801C2.443 70.244 0 74.859 0 79.745v132.208c0 4.887 2.715 9.502 6.787 11.945l114.29 65.968c4.344 2.444 9.502 2.444 13.846 0l114.29-65.968c4.344-2.443 6.787-7.058 6.787-11.945V79.745c0-4.886-2.715-9.501-6.787-11.944L134.923 1.832Z" />
-                  </defs>
-                  <path fill="url(#nodejs__a)"
-                    d="M134.923 1.832c-4.344-2.443-9.502-2.443-13.846 0L6.787 67.801C2.443 70.244 0 74.859 0 79.745v132.208c0 4.887 2.715 9.502 6.787 11.945l114.29 65.968c4.344 2.444 9.502 2.444 13.846 0l114.29-65.968c4.344-2.443 6.787-7.058 6.787-11.945V79.745c0-4.886-2.715-9.501-6.787-11.944L134.923 1.832Z" />
-                  <mask id="nodejs__d" fill="#fff"><use xlink:href="#nodejs__b" /></mask>
-                  <path fill="url(#nodejs__c)"
-                    d="M249.485 67.8 134.65 1.833c-1.086-.542-2.443-1.085-3.529-1.357L2.443 220.912c1.086 1.357 2.444 2.443 3.8 3.258l114.834 65.968c3.258 1.9 7.059 2.443 10.588 1.357L252.47 70.515c-.815-1.086-1.9-1.9-2.986-2.714Z"
-                    mask="url(#nodejs__d)" />
-                  <mask id="nodejs__g" fill="#fff"><use xlink:href="#nodejs__e" /></mask>
-                  <path fill="url(#nodejs__f)"
-                    d="M249.756 223.898c3.258-1.9 5.701-5.158 6.787-8.687L130.579.204c-3.258-.543-6.787-.272-9.773 1.628L6.786 67.53l122.979 224.238c1.628-.272 3.529-.815 5.158-1.63l114.833-66.239Z"
-                    mask="url(#nodejs__g)" />
-                </svg>
-                <span id="runtime-label" class="runtime-label">Web</span>
-              </button>
-              <button id="layout-toggle-button" class="icon-button editor-action" type="button"
-                aria-label="Switch to vertical layout" aria-pressed="true">
-                <svg id="layout-horizontal-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none"
-                  stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M4 5h16" />
-                  <path d="M4 19h16" />
-                  <path d="M4 9h7v6h-7z" />
-                  <path d="M13 9h7v6h-7z" />
-                </svg>
-                <svg id="layout-vertical-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none"
-                  stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"
-                  hidden>
-                  <path d="M5 4v16" />
-                  <path d="M19 4v16" />
-                  <path d="M9 4h6v7h-6z" />
-                  <path d="M9 13h6v7h-6z" />
-                </svg>
-              </button>
-            </div>
-          </div>
-          <div id="editor"></div>
-          <div id="ai-autocomplete-status" class="ai-autocomplete-status" data-state="idle" role="status"
-            aria-live="polite" aria-atomic="true" hidden>
-            <span class="ai-autocomplete-status-icon" aria-hidden="true"></span>
-            <span class="ai-autocomplete-status-label"></span>
-          </div>
+    <section class="desktop" id="desktop" aria-labelledby="desktop-title">
+      <div class="desktop-copy">
+        <p class="feature-label">// available now</p>
+        <h2 id="desktop-title">Your machine.<br>Your runtime.<br><span>Your code.</span></h2>
+        <p>Go beyond the browser with native Node.js, npm, local files, and on-device AI.</p>
+        <div class="desktop-actions">
+          <a id="download-cta-bottom" class="button button-primary" href="https://github.com/midudev/gojs/releases/latest" target="_blank"
+            rel="noopener noreferrer"><span id="download-label-bottom">See all downloads</span> <svg class="pixel-download" viewBox="0 0 7 7" aria-hidden="true"><path d="M3 0h1v5H3zM1 3h1v1H1zM5 3h1v1H5zM2 4h1v1H2zM4 4h1v1H4zM3 5h1v1H3zM0 6h7v1H0z"/></svg></a>
+          <a class="button button-outline" href="/app/">Use the web app</a>
         </div>
+        <p class="install-note">
+          Early builds are not code signed yet. On macOS, allow GoJS once in
+          <strong>System Settings → Privacy &amp; Security</strong>. On Windows, choose
+          <strong>More info → Run anyway</strong>.
+          <a href="https://github.com/midudev/gojs/releases/latest" target="_blank" rel="noopener noreferrer">Release notes ↗</a>
+        </p>
+      </div>
+      <ul class="platform-list" aria-label="Desktop downloads">
+        <li>
+          <img loading="lazy" src="/platform-apple.svg" alt="" width="28" height="34"><strong>macOS</strong>
+          <span class="platform-downloads">
+            <a href="https://github.com/midudev/gojs/releases/latest/download/GoJS-macOS-arm64.dmg">Apple Silicon</a>
+            <a href="https://github.com/midudev/gojs/releases/latest/download/GoJS-macOS-x64.dmg">Intel</a>
+          </span>
+        </li>
+        <li>
+          <img loading="lazy" src="/platform-windows.svg" alt="" width="30" height="30"><strong>Windows</strong>
+          <span class="platform-downloads">
+            <a href="https://github.com/midudev/gojs/releases/latest/download/GoJS-Windows-x64-setup.exe">Installer</a>
+            <a href="https://github.com/midudev/gojs/releases/latest/download/GoJS-Windows-x64.msi">MSI</a>
+          </span>
+        </li>
+        <li>
+          <img loading="lazy" src="/platform-linux.svg" alt="" width="30" height="35"><strong>Linux</strong>
+          <span class="platform-downloads">
+            <a href="https://github.com/midudev/gojs/releases/latest/download/GoJS-Linux-x64.AppImage">AppImage</a>
+            <a href="https://github.com/midudev/gojs/releases/latest/download/GoJS-Linux-x64.deb">.deb</a>
+            <a href="https://github.com/midudev/gojs/releases/latest/download/GoJS-Linux-x64.rpm">.rpm</a>
+          </span>
+        </li>
+      </ul>
+    </section>
 
-        <div class="output-panel">
-          <div class="panel-header">
-            <h2 class="panel-title">Output</h2>
-          </div>
-          <div id="output" class="output-content"></div>
-        </div>
+    <section class="final-cta" aria-labelledby="final-title">
+      <div class="sunrise-field" aria-hidden="true"><canvas></canvas></div>
+      <h2 id="final-title">Your next scratch file<br>deserves better.</h2>
+      <a class="button button-primary button-large" href="/app/">Open GoJS <svg class="pixel-arrow" viewBox="0 0 7 7" aria-hidden="true"><path d="M0 3h6v1H0zM3 1h1v1H3zM4 2h1v1H4zM4 4h1v1H4zM3 5h1v1H3z"/></svg></a>
+    </section>
+  </main>
 
-
-        <div class="chatbot-panel is-empty" id="chatbot-panel">
-          <div class="chatbot-header panel-header">
-            <h2 class="panel-title">Chat</h2>
-            <button id="chatbot-clear" class="chatbot-action-btn" title="Clear conversation" hidden>
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
-                stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-                <path d="M4 7l16 0" />
-                <path d="M10 11l0 6" />
-                <path d="M14 11l0 6" />
-                <path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" />
-                <path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" />
-              </svg>
-            </button>
-          </div>
-          <div class="chatbot-messages" id="chatbot-messages"></div>
-          <div class="chatbot-suggestions" aria-label="Suggestions">
-            <p class="chatbot-suggestions-hint">Ask about your code or describe a change. The assistant runs locally.</p>
-            <button type="button" class="chatbot-suggestion" data-prompt="Explain this code">Explain this code</button>
-            <button type="button" class="chatbot-suggestion" data-prompt="What does it print?">What does it print?</button>
-            <button type="button" class="chatbot-suggestion" data-prompt="Fix the errors">Fix the errors</button>
-          </div>
-          <section id="chatbot-queue" class="chatbot-queue" aria-labelledby="chatbot-queue-label" hidden>
-            <button id="chatbot-queue-toggle" class="chatbot-queue-toggle" type="button" aria-expanded="true"
-              aria-controls="chatbot-queue-list">
-              <span id="chatbot-queue-label" class="chatbot-queue-label" aria-live="polite">0 Queued</span>
-              <svg class="chatbot-queue-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none"
-                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                aria-hidden="true">
-                <path d="M6 9l6 6l6 -6" />
-              </svg>
-            </button>
-            <ol id="chatbot-queue-list" class="chatbot-queue-list"></ol>
-          </section>
-          <div class="chatbot-composer">
-            <div id="chatbot-context" class="chatbot-context" hidden></div>
-            <textarea id="chatbot-input" class="chatbot-input"
-              placeholder="Ask a question or request a code change..." rows="1" disabled></textarea>
-            <div class="chatbot-composer-bar">
-              <div class="chatbot-model-selector">
-                <button id="chatbot-model-trigger" class="chatbot-model-trigger" type="button"
-                  aria-haspopup="listbox" aria-expanded="false">
-                  <span id="chatbot-model-label" class="chatbot-model-label">Auto</span>
-                  <svg class="chatbot-model-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none"
-                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-                    <path d="M6 9l6 6l6 -6" />
-                  </svg>
-                </button>
-                <div id="chatbot-model-menu" class="chatbot-model-menu" role="listbox" hidden></div>
-              </div>
-              <div class="chatbot-composer-actions">
-                <button id="chatbot-send" class="chatbot-send-btn" disabled title="Send message"
-                  aria-label="Send message">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-                    <path d="M12 5l0 14" />
-                    <path d="M18 11l-6 -6" />
-                    <path d="M6 11l6 -6" />
-                  </svg>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </resize-panels>
-    </main>
-
-    <nav class="activity-bar" aria-label="Panels">
-      <!-- Solo móvil: elige la vista a pantalla completa. -->
-      <button class="icon-button activity-item mobile-view-item" type="button" data-view="editor" aria-label="Code"
-        aria-pressed="true">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
-          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M7 8l-4 4l4 4" />
-          <path d="M17 8l4 4l-4 4" />
-          <path d="M14 4l-4 16" />
-        </svg>
-      </button>
-      <button class="icon-button activity-item mobile-view-item" type="button" data-view="output" aria-label="Output"
-        aria-pressed="false">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
-          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M8 9l3 3l-3 3" />
-          <path d="M13 15l3 0" />
-          <path d="M3 8a4 4 0 0 1 4 -4h10a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-10a4 4 0 0 1 -4 -4z" />
-        </svg>
-      </button>
-      <button class="icon-button activity-item mobile-view-item" type="button" data-view="chat" aria-label="Chat"
-        aria-pressed="false">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
-          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M8 9h8" />
-          <path d="M8 13h6" />
-          <path d="M18 4a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-5l-5 3v-3h-2a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3h12z" />
-        </svg>
-      </button>
-      <button id="ai-toggle-button" class="icon-button activity-item" type="button" aria-label="Turn off the AI assistant" aria-pressed="true">
-        <svg id="robot-off-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
-          fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"
-          aria-hidden="true" hidden>
-          <path d="M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2zm0 -12a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2zm-7 12a6 6 0 0 1 6 -6a6 6 0 0 1 -6 -6a6 6 0 0 1 -6 6a6 6 0 0 1 6 6z" />
-          <path d="M3 3l18 18" />
-        </svg>
-        <svg id="robot-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
-          stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2zm0 -12a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2zm-7 12a6 6 0 0 1 6 -6a6 6 0 0 1 -6 -6a6 6 0 0 1 -6 6a6 6 0 0 1 6 6z" />
-        </svg>
-      </button>
-      <button id="history-button" class="icon-button activity-item" type="button" aria-label="Version history"
-        aria-controls="history-modal" aria-expanded="false">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
-          stroke-linecap="round" stroke-linejoin="round">
-          <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-          <path d="M12 8l0 4l2 2" />
-          <path d="M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5" />
-        </svg>
-      </button>
-      <div class="activity-bar-spacer"></div>
-      <a id="issue-button" class="icon-button activity-item" href="https://github.com/midudev/gojs/issues/new"
-        target="_blank" rel="noopener noreferrer" aria-label="Report an issue">
-        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
-          stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-          <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-          <path d="M9 9v-1a3 3 0 0 1 6 0v1" />
-          <path d="M8 9h8a6 6 0 0 1 1 3v3a5 5 0 0 1 -10 0v-3a6 6 0 0 1 1 -3" />
-          <path d="M3 13l4 0" />
-          <path d="M17 13l4 0" />
-          <path d="M12 20l0 -6" />
-          <path d="M4 19l3.35 -2" />
-          <path d="M20 19l-3.35 -2" />
-          <path d="M4 7l3.75 2.4" />
-          <path d="M20 7l-3.75 2.4" />
-        </svg>
-      </a>
-      <button id="settings-button" class="icon-button activity-item" type="button" aria-label="Settings"
-        aria-controls="settings-modal" aria-expanded="false">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
-          stroke-linecap="round" stroke-linejoin="round">
-          <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-          <path
-            d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065z" />
-          <path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0" />
-        </svg>
-      </button>
-    </nav>
+  <footer class="site-footer">
+    <a class="brand" href="/" aria-label="GoJS home">
+      <img loading="lazy" src="/gojs-96.webp" alt="" width="24" height="24"><span>gojs_</span>
+    </a>
+    <p>Free and open source, built by <a href="https://midu.dev" target="_blank" rel="noopener noreferrer">midudev</a>.</p>
+    <div>
+      <a href="/app/">Web app</a>
+      <a href="https://github.com/midudev/gojs" target="_blank" rel="noopener noreferrer">GitHub</a>
+      <a href="https://github.com/midudev/gojs/issues/new" target="_blank" rel="noopener noreferrer">Report a bug</a>
     </div>
-
-    <footer class="status-bar" aria-label="Status bar">
-      <div class="status-bar-group">
-        <a class="status-item status-brand" href="/" target="_top" aria-label="Back to GoJS home">
-          <img src="/gojs.webp" alt="" width="14" height="14" decoding="async">
-          <span>GoJS</span>
-        </a>
-        <span id="status-runtime" class="status-item">Browser</span>
-        <span id="status-run" class="status-item" role="status" aria-live="polite"></span>
-      </div>
-      <div class="status-bar-group">
-        <span id="status-cursor" class="status-item">Ln 1, Col 1</span>
-        <button id="status-language" class="status-item status-language" type="button"
-          aria-label="Editor language: TypeScript" aria-haspopup="menu" aria-expanded="false"
-          aria-controls="status-language-menu" popovertarget="status-language-menu"
-          aria-describedby="tooltip-language" disabled>TypeScript</button>
-        <div id="status-language-menu" class="status-language-menu" popover="auto" role="menu" aria-label="Editor language">
-          <button type="button" role="menuitemradio" aria-checked="true" data-language="typescript" tabindex="-1">TypeScript</button>
-          <button type="button" role="menuitemradio" aria-checked="false" data-language="javascript" tabindex="-1">JavaScript</button>
-        </div>
-      </div>
-    </footer>
-
-    <!-- Tooltips (Popover API - hint) for header actions -->
-    <div id="tooltip-autorun" class="tooltip" popover="hint">Pause auto-run</div>
-    <div id="tooltip-ai" class="tooltip" popover="hint">Turn off the AI assistant</div>
-    <div id="tooltip-layout" class="tooltip" popover="hint">Switch to vertical layout</div>
-    <div id="tooltip-history" class="tooltip" popover="hint">Version history</div>
-    <div id="tooltip-issue" class="tooltip" popover="hint">Report an issue</div>
-    <div id="tooltip-settings" class="tooltip" popover="hint">Settings</div>
-    <div id="tooltip-language" class="tooltip" popover="hint" role="tooltip">Select syntax language</div>
-
-    <!-- Editor side panels -->
-    <aside id="history-modal" class="editor-side-panel history-side-panel" aria-labelledby="history-title"
-      aria-describedby="history-subtitle" aria-hidden="true" hidden>
-      <div class="modal-content side-panel-surface">
-        <div class="modal-header">
-          <div>
-            <h2 id="history-title">Version history</h2>
-            <p id="history-subtitle" class="modal-subtitle"></p>
-          </div>
-          <div class="history-header-actions">
-            <button id="history-save" class="history-btn" type="button" aria-label="Save version"
-              title="Save the current code as a version">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
-                stroke-linecap="round" stroke-linejoin="round">
-                <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-                <path d="M6 4h10l4 4v10a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2" />
-                <path d="M12 14m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
-                <path d="M14 4l0 4l-6 0l0 -4" />
-              </svg>
-            </button>
-            <button id="close-history" class="close-button" type="button" aria-label="Close history">×</button>
-          </div>
-        </div>
-        <div class="modal-body history-body">
-          <div id="history-list" class="history-list" role="list" aria-label="Saved versions"></div>
-          <p id="history-empty" class="history-empty" hidden>
-            No versions yet. A snapshot is saved every time your code runs, or when you click “Save version”.
-          </p>
-        </div>
-      </div>
-    </aside>
-
-    <aside id="settings-modal" class="editor-side-panel settings-side-panel" aria-labelledby="settings-title"
-      aria-hidden="true" hidden>
-      <div class="modal-content side-panel-surface">
-        <div class="modal-header">
-          <div>
-            <h2 id="settings-title">Settings</h2>
-          </div>
-          <button id="close-settings" class="close-button" type="button" aria-label="Close settings">×</button>
-        </div>
-        <div class="modal-body">
-          <div class="settings-tabs" role="tablist" aria-label="Settings sections">
-            <button id="settings-tab-appearance" class="settings-tab active" type="button" role="tab"
-              aria-selected="true" aria-controls="settings-panel-appearance" data-tab="appearance">
-              <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
-                <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-                <path
-                  d="M12 21a9 9 0 0 1 0 -18c4.97 0 9 3.582 9 8c0 1.06 -.474 2.078 -1.318 2.828c-.844 .75 -1.989 1.172 -3.182 1.172h-2.5a2 2 0 0 0 -1 3.75a1.3 1.3 0 0 1 -1 2.25" />
-                <path d="M8.5 10.5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
-                <path d="M12.5 7.5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
-                <path d="M16.5 10.5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
-              </svg>
-              <span>Appearance</span>
-            </button>
-            <button id="settings-tab-formatting" class="settings-tab" type="button" role="tab" aria-selected="false"
-              aria-controls="settings-panel-formatting" tabindex="-1" data-tab="formatting">
-              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                stroke-width="1">
-                <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
-                <path d="M13.5 6.5l4 4" />
-                <path d="M15 19l2 2l4 -4" />
-              </svg>
-              <span>Formatting</span>
-            </button>
-            <button id="settings-tab-advanced" class="settings-tab" type="button" role="tab" aria-selected="false"
-              aria-controls="settings-panel-advanced" tabindex="-1" data-tab="advanced">
-              <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
-                <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-                <path
-                  d="M12.501 20.93c-.866 .25 -1.914 -.166 -2.176 -1.247a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.074 .26 1.49 1.296 1.252 2.158" />
-                <path d="M19 22v-6" />
-                <path d="M22 19l-3 -3l-3 3" />
-                <path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0" />
-              </svg>
-              <span>Advanced</span>
-            </button>
-            <button id="settings-tab-runtime" class="settings-tab" type="button" role="tab" aria-selected="false"
-              aria-controls="settings-panel-runtime" tabindex="-1" data-tab="runtime" hidden>
-              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
-                <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-                <path d="M12 3l7.794 4.5v9l-7.794 4.5l-7.794 -4.5v-9z" />
-                <path d="M12 12l7.794 -4.5" />
-                <path d="M12 12l0 9" />
-                <path d="M12 12l-7.794 -4.5" />
-              </svg>
-              <span>Runtime</span>
-            </button>
-          </div>
-          <div class="settings-content">
-            <!-- Appearance Tab -->
-            <div id="settings-panel-appearance" class="settings-panel active" role="tabpanel"
-              aria-labelledby="settings-tab-appearance" data-panel="appearance">
-              <div class="setting-item">
-                <label for="setting-theme">Theme</label>
-                <select id="setting-theme">
-                  <option value="vitesse-dark">Vitesse Dark</option>
-                  <option value="vitesse-light">Vitesse Light</option>
-                  <option value="github-dark">GitHub Dark</option>
-                  <option value="github-light">GitHub Light</option>
-                  <option value="dracula">Dracula</option>
-                  <option value="monokai">Monokai</option>
-                  <option value="nord">Nord</option>
-                  <option value="tokyo-night">Tokyo Night</option>
-                  <option value="one-dark-pro">One Dark Pro</option>
-                </select>
-              </div>
-              <div class="setting-item">
-                <label for="setting-font-family">Font family</label>
-                <select id="setting-font-family">
-                  <option value="JetBrains Mono">JetBrains Mono</option>
-                  <option value="Cascadia Code">Cascadia Code</option>
-                </select>
-              </div>
-              <div class="setting-item">
-                <label for="setting-font-size">Font size</label>
-                <input type="number" id="setting-font-size" min="10" max="30" value="14" />
-              </div>
-              <div id="setting-menu-bar-item" class="setting-item-checkbox" hidden>
-                <input type="checkbox" id="setting-menu-bar" checked />
-                <label for="setting-menu-bar">Show menu bar</label>
-              </div>
-              <div class="setting-item-checkbox">
-                <input type="checkbox" id="setting-minimap" />
-                <label for="setting-minimap">Show minimap</label>
-              </div>
-              <div class="setting-item-checkbox">
-                <input type="checkbox" id="setting-line-numbers" checked />
-                <label for="setting-line-numbers">Show line numbers</label>
-              </div>
-              <div class="setting-item-checkbox">
-                <input type="checkbox" id="setting-line-timings" checked />
-                <label for="setting-line-timings">Show execution time per line</label>
-              </div>
-              <div class="setting-item-checkbox">
-                <input type="checkbox" id="setting-word-wrap" />
-                <label for="setting-word-wrap">Wrap long lines</label>
-              </div>
-              <div class="setting-item-checkbox">
-                <input type="checkbox" id="setting-font-ligatures" checked />
-                <label for="setting-font-ligatures">Enable font ligatures</label>
-              </div>
-              <div class="setting-item-checkbox">
-                <input type="checkbox" id="setting-sticky-scroll" checked />
-                <label for="setting-sticky-scroll">Sticky scroll (pin scope headers)</label>
-              </div>
-              <div class="setting-item-checkbox">
-                <input type="checkbox" id="setting-indent-guides" checked />
-                <label for="setting-indent-guides">Show indentation guides</label>
-              </div>
-              <div class="setting-item">
-                <label for="setting-render-whitespace">Render whitespace</label>
-                <select id="setting-render-whitespace">
-                  <option value="none">None — hide spaces and tabs</option>
-                  <option value="boundary">Boundary — hide single spaces between words</option>
-                  <option value="selection">Selection — only inside selected text</option>
-                  <option value="trailing">Trailing — only spaces at end of line</option>
-                  <option value="all">All — show every space and tab</option>
-                </select>
-              </div>
-            </div>
-
-            <!-- Formatting Tab -->
-            <div id="settings-panel-formatting" class="settings-panel" role="tabpanel"
-              aria-labelledby="settings-tab-formatting" data-panel="formatting" hidden>
-              <div class="setting-item-checkbox">
-                <input type="checkbox" id="setting-auto-format" />
-                <label for="setting-auto-format">Automatically format code on run</label>
-              </div>
-              <div class="setting-item">
-                <label for="setting-print-width">Print width</label>
-                <input type="number" id="setting-print-width" min="40" max="200" value="80" />
-              </div>
-              <div class="setting-item">
-                <label for="setting-tab-width">Tab width</label>
-                <input type="number" id="setting-tab-width" min="1" max="8" value="2" />
-              </div>
-              <div class="setting-item-checkbox">
-                <input type="checkbox" id="setting-semi" checked />
-                <label for="setting-semi">Print semicolons at the ends of statements</label>
-              </div>
-              <div class="setting-item-checkbox">
-                <input type="checkbox" id="setting-single-quote" />
-                <label for="setting-single-quote">Use single quotes instead of double quotes</label>
-              </div>
-              <div class="setting-item">
-                <label for="setting-quote-props">Quote props</label>
-                <select id="setting-quote-props">
-                  <option value="as-needed">as-needed</option>
-                  <option value="consistent">consistent</option>
-                  <option value="preserve">preserve</option>
-                </select>
-              </div>
-              <div class="setting-item-checkbox">
-                <input type="checkbox" id="setting-jsx-single-quote" />
-                <label for="setting-jsx-single-quote">Use single quotes instead of double quotes in JSX</label>
-              </div>
-              <div class="setting-item">
-                <label for="setting-trailing-comma">Trailing commas</label>
-                <select id="setting-trailing-comma">
-                  <option value="none">none</option>
-                  <option value="es5">es5</option>
-                  <option value="all">all</option>
-                </select>
-              </div>
-              <div class="setting-item-checkbox">
-                <input type="checkbox" id="setting-bracket-spacing" checked />
-                <label for="setting-bracket-spacing">Print spaces between brackets in object literals</label>
-              </div>
-              <div class="setting-item">
-                <label for="setting-arrow-parens">Arrow function parentheses</label>
-                <select id="setting-arrow-parens">
-                  <option value="always">always</option>
-                  <option value="avoid">avoid</option>
-                </select>
-              </div>
-            </div>
-
-            <!-- Advanced Tab -->
-            <div id="settings-panel-advanced" class="settings-panel" role="tabpanel"
-              aria-labelledby="settings-tab-advanced" data-panel="advanced" hidden>
-              <div class="setting-group">
-                <div class="setting-group-header">
-                  <h3>AI Assistant</h3>
-                  <p>Choose which model the chat uses and manage its local installation.</p>
-                </div>
-                <div class="setting-item">
-                  <label for="setting-ai-model">Model</label>
-                  <select id="setting-ai-model"></select>
-                </div>
-                <div id="setting-ai-model-meta" class="setting-help"></div>
-                <div id="setting-ai-storage-usage" class="setting-help" aria-live="polite">
-                  Calculating local AI storage...
-                </div>
-                <div id="setting-ai-model-status" class="setting-status">Checking model status...</div>
-                <div class="setting-actions">
-                  <button id="setting-ai-model-install" type="button" class="settings-action-button">
-                    Download and load
-                  </button>
-                  <button id="setting-ai-model-uninstall" type="button" class="settings-action-button danger">
-                    Uninstall
-                  </button>
-                  <button id="setting-ai-clear-local-data" type="button" class="settings-action-button danger"
-                    aria-describedby="setting-ai-storage-usage setting-ai-model-status">
-                    Clear all local AI data
-                  </button>
-                </div>
-              </div>
-              <div class="setting-item">
-                <label for="setting-debounce">Auto-run delay (ms)</label>
-                <input type="number" id="setting-debounce" min="100" max="5000" step="100" value="400" />
-              </div>
-              <div class="setting-item-checkbox">
-                <input type="checkbox" id="setting-auto-log-expressions" checked />
-                <label for="setting-auto-log-expressions">Automatically log expressions</label>
-              </div>
-              <div class="setting-item-checkbox">
-                <input type="checkbox" id="setting-format-on-paste" checked />
-                <label for="setting-format-on-paste">Format on paste</label>
-              </div>
-              <div class="setting-item-checkbox">
-                <input type="checkbox" id="setting-format-on-type" checked />
-                <label for="setting-format-on-type">Format on type</label>
-              </div>
-            </div>
-
-            <!-- Runtime Tab (desktop only) -->
-            <div id="settings-panel-runtime" class="settings-panel" role="tabpanel"
-              aria-labelledby="settings-tab-runtime" data-panel="runtime" hidden>
-              <div class="setting-group">
-                <div class="setting-group-header">
-                  <h3>Execution runtime</h3>
-                  <p>Choose where your code runs. Node.js runs it natively — real npm packages, filesystem and the
-                    full standard library.</p>
-                </div>
-                <div class="setting-item">
-                  <label for="setting-runtime">Runtime</label>
-                  <select id="setting-runtime">
-                    <option value="browser">Browser sandbox (Web Worker)</option>
-                    <option value="node">Node.js (native)</option>
-                  </select>
-                </div>
-                <div id="setting-node-status" class="setting-status">Checking Node.js runtime...</div>
-                <p class="runtime-security-notice" role="note">
-                  Native Node.js code runs with your user permissions and can access local files, processes, and the
-                  network. Only run code and install packages you trust.
-                </p>
-              </div>
-
-              <div class="setting-group">
-                <div class="setting-group-header">
-                  <h3>Dependencies</h3>
-                  <p>Packages installed with native <code>npm</code> into the GoJS workspace. Import them from your
-                    code just like a normal Node project.</p>
-                </div>
-                <div class="deps-add-row">
-                  <input type="text" id="deps-add-name" class="deps-input" placeholder="package name (e.g. lodash)"
-                    autocomplete="off" spellcheck="false" />
-                  <input type="text" id="deps-add-version" class="deps-input deps-input-version"
-                    placeholder="version (optional)" autocomplete="off" spellcheck="false" />
-                  <button id="deps-add-button" type="button" class="settings-action-button">Install</button>
-                </div>
-                <div id="deps-status" class="setting-help" aria-live="polite"></div>
-                <ul id="deps-list" class="deps-list" aria-live="polite">
-                  <li class="deps-empty">No dependencies installed yet.</li>
-                </ul>
-                <div class="setting-actions">
-                  <button id="deps-refresh-button" type="button" class="settings-action-button">Refresh</button>
-                  <button id="deps-reveal-button" type="button" class="settings-action-button">Open workspace
-                    folder</button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </aside>
-  </div>
-
-  <script type="importmap">
-    {
-      "imports": {
-        "modern-monaco/editor-core": "/modern-monaco/editor-core.mjs",
-        "modern-monaco/lsp": "/modern-monaco/lsp/index.mjs"
-      }
-    }
-  </script>
-  <script type="module" src="/src/entry.ts"></script>
+  </footer>
 </body>
 
 </html>

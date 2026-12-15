@@ -6,6 +6,7 @@ import {
   SHOWCASE_INITIAL_CODE,
 } from './consts'
 import { clearHistory } from './history'
+import { createAddTabButton, createTabElement, createTabList, tabTitle } from './tab-element'
 
 type MonacoLike = any
 type EditorLike = any
@@ -149,10 +150,7 @@ function render() {
   container.innerHTML = ''
   container.hidden = false
 
-  const list = document.createElement('div')
-  list.className = 'tabs-list'
-  list.setAttribute('role', 'tablist')
-  list.setAttribute('aria-label', 'Open files')
+  const list = createTabList()
 
   const focusTab = (id: string) => {
     requestAnimationFrame(() => {
@@ -167,35 +165,8 @@ function render() {
 
   state.tabs.forEach((t, index) => {
     const isActive = t.id === state.activeId
-    const tabEl = document.createElement('div')
-    tabEl.className = 'tab-item' + (t.id === state.activeId ? ' active' : '')
+    const { tabEl, nameEl, closeEl } = createTabElement(getTabTitle(t), getTabLanguage(t), isActive)
     tabEl.dataset.tabId = t.id
-    tabEl.dataset.language = getTabLanguage(t)
-    tabEl.title = getTabTitle(t)
-    tabEl.setAttribute('role', 'tab')
-    tabEl.setAttribute('aria-label', getTabTitle(t))
-    tabEl.setAttribute('aria-selected', String(isActive))
-    tabEl.tabIndex = isActive ? 0 : -1
-
-    const nameEl = document.createElement('span')
-    nameEl.className = 'tab-name'
-    nameEl.textContent = getTabTitle(t)
-
-    const closeEl = document.createElement('button')
-    closeEl.type = 'button'
-    closeEl.className = 'tab-close'
-    closeEl.setAttribute('aria-label', `Close ${getTabTitle(t)}`)
-    closeEl.innerHTML = `
-      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-x">
-        <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
-        <path d="M18 6l-12 12" />
-        <path d="M6 6l12 12" />
-      </svg>
-    `
-
-    tabEl.appendChild(nameEl)
-    // Añadir botón de cierre siempre para conservar área de click uniforme
-    tabEl.appendChild(closeEl)
 
     tabEl.addEventListener('click', () => activateTab(t.id))
     tabEl.addEventListener('auxclick', (event) => {
@@ -236,10 +207,7 @@ function render() {
     list.appendChild(tabEl)
   })
 
-  const addBtn = document.createElement('button')
-  addBtn.className = 'tab-add'
-  addBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-plus"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M12 5l0 14" /><path d="M5 12l14 0" /></svg>`
-  addBtn.title = 'New tab (Ctrl/Cmd+T)'
+  const addBtn = createAddTabButton()
   addBtn.addEventListener('click', () => newTab())
 
   container.appendChild(list)
@@ -346,22 +314,7 @@ export function newTab() {
 }
 
 function getTabTitle(t: Tab): string {
-  // Si tiene nombre personalizado, usarlo
-  if (t.name) {
-    const max = 24
-    return t.name.length > max ? t.name.slice(0, max - 1) + '…' : t.name
-  }
-
-  // Si no, usar primera línea del código (comportamiento por defecto), sin los
-  // marcadores de comentario: `// fizzbuzz` se muestra como `fizzbuzz`.
-  const text = t.model ? t.model.getValue() : t.content
-  const firstLine = (text.split('\n')[0] || '')
-    .trim()
-    .replace(/^(?:\/\/+|\/\*+|\*+)\s*/, '')
-    .replace(/\s*\*\/$/, '')
-  if (!firstLine) return 'untitled'
-  const max = 24
-  return firstLine.length > max ? firstLine.slice(0, max - 1) + '…' : firstLine
+  return tabTitle(t.name, t.model ? t.model.getValue() : t.content)
 }
 
 export function closeTab(id: string) {

@@ -6,7 +6,7 @@
 // Every patch must match exactly once. If modern-monaco changes, the build
 // fails here instead of shipping a half-patched language service.
 
-function replaceOnce(source, original, replacement, label) {
+export function replaceOnce(source, original, replacement, label) {
   const matches = source.split(original).length - 1
   if (matches !== 1) {
     throw new Error(
@@ -20,7 +20,13 @@ function replaceOnce(source, original, replacement, label) {
 // lsp/typescript/setup.mjs: push the language of each JS/TS model to the worker
 // when a model is created or changes language, then re-run its diagnostics.
 // Declaration files keep their extension-based kind, so they are skipped.
+//
+// It also holds the language service back until `workspace.languageServiceReady`
+// resolves. The editor is usable before that: the service needs megabytes of
+// compiler and type declarations that must not delay the first paint.
 export function patchLanguageSetup(source) {
+  const start = '  await typesStore.load(compilerOptions, workspace);\n'
+  source = replaceOnce(source, start, `  await workspace?.languageServiceReady;\n${start}`, 'setup.mjs deferred start')
   const anchor = '  monaco.editor.addCommand({\n    id: "ts:fetch_http_module",'
   return replaceOnce(
     source,

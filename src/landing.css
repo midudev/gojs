@@ -1,3 +1,30 @@
+/* DejaVu Mono: open-source ancestor of Menlo, used when Menlo is not installed
+   (Windows, Linux, Android). Latin plus the symbols this page uses, without
+   hinting. Files are served as immutable: rename them if their content changes. */
+@font-face {
+  font-family: 'DejaVu Mono';
+  src: url('/fonts/dejavu-mono-400.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'DejaVu Mono';
+  src: url('/fonts/dejavu-mono-700.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Consolas, the Windows default, is 9% narrower than DejaVu Mono. Scaling it to
+   the same advance keeps every line break in place when the web font arrives. */
+@font-face {
+  font-family: 'DejaVu Mono Fallback';
+  src: local('Consolas');
+  size-adjust: 109.5%;
+}
+
 :root {
   color-scheme: dark;
   --ink: #f8f8f2;
@@ -17,7 +44,7 @@
   --pink: #ff79c6;
   --purple: #bd93f9;
   --orange: #ffb86c;
-  --display: Menlo, 'DejaVu Mono', monospace;
+  --display: Menlo, 'DejaVu Mono', 'DejaVu Mono Fallback', monospace;
   --body: ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   /* Ordered-dither ramp in JS yellow, sparse at the top and solid at the bottom. */
   --dither-edge: url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAwCAYAAABwrHhvAAAAc0lEQVR42u2YQQrAIAwEE/HSTxT6/0cJfsJjvXoLEiWWzl5jYGGzc1BbuV8ZdD1VZULe/STBwgBCavV4NyeoIRxA3+eAd04Nww3oLLtXz4kgwQFuAA5wA8dxgAh+ZyBbD6wee/eJAA4Qwfkc2M0JIgj/I+oqQmQZ4gYlNgAAAABJRU5ErkJggg==');
@@ -254,6 +281,10 @@ h3 {
     backdrop-filter 200ms ease;
 }
 
+html:not([data-settled]) .site-header {
+  transition: none;
+}
+
 .site-header.is-scrolled {
   top: 0;
   width: 100%;
@@ -421,7 +452,7 @@ h3 {
   overflow: hidden;
   height: clamp(500px, 64vh, 640px);
   border: 1px solid var(--line-strong);
-  /* Same color the embedded workbench paints first (--wb-bg in index.html). */
+  /* Same color the embedded workbench paints first (--wb-bg in app/index.html). */
   background: color-mix(in srgb, var(--editor) 80%, #000);
 }
 
@@ -676,7 +707,7 @@ h3 {
   border-top: 1px solid var(--line);
 }
 
-.feature-copy h3 {
+.feature-copy h2 {
   margin: 0;
   font: 400 clamp(34px, 3.8vw, 54px)/1.04 var(--display);
   letter-spacing: -0.045em;

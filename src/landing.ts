@@ -54,6 +54,16 @@ function tween(duration: number, delay: number, update: (progress: number) => vo
   return () => cancelAnimationFrame(handle)
 }
 
+// Resolves after the load event, once the main thread has a free moment.
+const pageSettled = new Promise<void>((resolve) => {
+  const whenIdle = () => {
+    if ('requestIdleCallback' in window) window.requestIdleCallback(() => resolve(), { timeout: 1500 })
+    else setTimeout(resolve, 100)
+  }
+  if (document.readyState === 'complete') whenIdle()
+  else window.addEventListener('load', whenIdle, { once: true })
+})
+
 function initHeader(): void {
   const header = document.querySelector<HTMLElement>('.site-header')
   if (!header) return
@@ -71,6 +81,15 @@ function initHeader(): void {
 
   update()
   window.addEventListener('scroll', onScroll, { passive: true })
+
+  // Reloading halfway down the page restores the scroll position: the header
+  // takes its compact form at once and only animates from then on.
+  void pageSettled.then(() => {
+    update()
+    requestAnimationFrame(() => {
+      document.documentElement.dataset.settled = ''
+    })
+  })
 }
 
 // A dithered JS/TS aura around the live playground. It never reaches the copy,
@@ -391,6 +410,15 @@ function initSunrise(): void {
   })
 }
 
+// The demos run the whole editor, far heavier than the page itself, so they never
+// compete with its first paint.
+function loadDemo(frame: HTMLIFrameElement): void {
+  void pageSettled.then(() => {
+    const source = frame.dataset.src
+    if (source && !frame.src) frame.src = source
+  })
+}
+
 // The playground paints the same background as the window around it, so it
 // loads in place without a loading screen.
 function initShowcase(): void {
@@ -398,28 +426,30 @@ function initShowcase(): void {
   const stage = document.querySelector<HTMLElement>('#playground')
   if (!frame || !stage) return
 
-  let started = false
-  const load = () => {
-    if (started) return
-    started = true
-    const source = frame.dataset.src
-    if (source) frame.src = source
+  // Next to the headline it is part of the first view. Stacked below it (phones
+  // and tablets), it waits until the visitor scrolls towards it.
+  let wanted = matchMedia('(min-width: 1101px)').matches
+  let near = false
+  const update = () => {
+    if (wanted && near) loadDemo(frame)
+  }
+  if (!wanted) {
+    const onScroll = () => {
+      wanted = true
+      update()
+    }
+    window.addEventListener('scroll', onScroll, { once: true, passive: true })
   }
 
-  if (!('IntersectionObserver' in window)) {
-    load()
-    return
-  }
-
-  // Loads the playground when it gets close, and tells it whether it is on
-  // screen so the live typing demo pauses while nobody can see it.
+  // Also tells the playground whether it is on screen, so the live typing demo
+  // pauses while nobody can see it.
   const observer = new IntersectionObserver(
-    (entries) => {
-      const visible = entries.some((entry) => entry.isIntersecting)
-      if (visible) load()
-      frame.contentWindow?.postMessage({ type: 'gojs-showcase-visibility', visible }, window.location.origin)
+    ([entry]) => {
+      near = entry.isIntersecting
+      update()
+      frame.contentWindow?.postMessage({ type: 'gojs-showcase-visibility', visible: near }, window.location.origin)
     },
-    { rootMargin: '180px 0px', threshold: 0.05 },
+    { rootMargin: '180px 0px' },
   )
   observer.observe(stage)
 }
@@ -430,14 +460,6 @@ function initAgentDemo(): void {
   const stage = document.querySelector<HTMLElement>('.feature-ai')
   if (!frame || !loader || !stage) return
 
-  let started = false
-  const load = () => {
-    if (started) return
-    started = true
-    const source = frame.dataset.src
-    if (source) frame.src = source
-  }
-
   const onReady = (event: MessageEvent) => {
     if (event.origin !== window.location.origin || event.source !== frame.contentWindow) return
     if (event.data?.type !== 'gojs-agent-demo-ready') return
@@ -447,18 +469,13 @@ function initAgentDemo(): void {
   }
   window.addEventListener('message', onReady)
 
-  if (!('IntersectionObserver' in window)) {
-    load()
-    return
-  }
-
   const observer = new IntersectionObserver(
     (entries) => {
       if (!entries.some((entry) => entry.isIntersecting)) return
-      load()
+      loadDemo(frame)
       observer.disconnect()
     },
-    { rootMargin: '240px 0px', threshold: 0.05 },
+    { rootMargin: '240px 0px' },
   )
   observer.observe(stage)
 }

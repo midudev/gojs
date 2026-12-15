@@ -341,14 +341,19 @@ function wrapTokensProvider(provider: MonacoTokensProvider): MonacoTokensProvide
  * `init()` y antes de crear modelos, porque el tokenizer se registra al
  * activar el lenguaje.
  */
-export function patchBracketColorizationInComments(monaco: {
-  languages: { setTokensProvider: (languageId: string, provider: MonacoTokensProvider) => unknown }
-}): void {
+export function patchBracketColorizationInComments(
+  monaco: {
+    languages: { setTokensProvider: (languageId: string, provider: MonacoTokensProvider) => unknown }
+  },
+  onTokenizerReady?: (languageId: string) => void,
+): void {
   const original = monaco.languages.setTokensProvider.bind(monaco.languages)
   monaco.languages.setTokensProvider = (languageId: string, provider: MonacoTokensProvider) => {
-    if (!JS_LIKE_LANGUAGES.has(languageId)) {
-      return original(languageId, provider)
-    }
-    return original(languageId, wrapTokensProvider(provider))
+    const registration = original(
+      languageId,
+      JS_LIKE_LANGUAGES.has(languageId) ? wrapTokensProvider(provider) : provider,
+    )
+    onTokenizerReady?.(languageId)
+    return registration
   }
 }

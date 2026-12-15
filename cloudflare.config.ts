@@ -5,7 +5,7 @@ export default defineConfig({
     name: 'gojs',
     compatibilityDate: '2025-10-02',
     assets: {
-      notFoundHandling: 'single-page-application',
+      notFoundHandling: '404-page',
     },
   },
 })

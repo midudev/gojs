@@ -1,0 +1,773 @@
+<!doctype html>
+<html lang="en" data-shell="app">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GoJS Playground — Run JavaScript &amp; TypeScript Online</title>
+  <meta name="description"
+    content="Write JavaScript or TypeScript and see the result as you type. Import npm packages, format with Prettier, and ask a local AI. Free, with no sign-up.">
+  <meta name="author" content="midudev">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+  <!-- Code must never be machine translated. -->
+  <meta name="google" content="notranslate">
+  <link rel="canonical" href="https://gojs.app/app/" />
+  <link rel="icon" href="/favicon.ico" sizes="32x32" />
+  <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/site.webmanifest" />
+  <meta name="theme-color" content="#282a36" />
+
+  <!-- Critical CSS: paint the dark background on the FIRST frame so the webview
+       does not flash white before the stylesheet loads. -->
+  <style>
+    /* Workbench chrome color. It lives here (not in style.css) because the app
+       shell must paint it on the very first frame. */
+    :root { --wb-bg: color-mix(in srgb, var(--editor-background, #282a36) 80%, #000); }
+    :root[data-theme-type='light'] { --wb-bg: color-mix(in srgb, var(--editor-background, #ffffff) 95%, #000); }
+    html { background-color: var(--wb-bg); color-scheme: dark; }
+    html:not([data-shell-ready]) body { visibility: hidden; }
+  </style>
+  <!-- Theme anti-flash: before painting, apply the saved theme's real UI palette
+       (cached by main.ts after each theme change) so the first frame already has
+       the final colors. The editor stays hidden until Monaco paints highlighted
+       code; main.ts reveals it. -->
+  <script>
+    (function () {
+      var root = document.documentElement
+      root.dataset.workbenchPending = ''
+      // If the editor takes too long, show whatever there is, unless its static
+      // copy (src/editor-snapshot.ts) is already on screen.
+      setTimeout(function () {
+        if (!document.querySelector('.editor-snapshot')) delete root.dataset.workbenchPending
+      }, 4000)
+
+      var DEFAULT_THEME = 'dracula'
+      var BG = {
+        'vitesse-dark': ['#121212', 'dark'],
+        'vitesse-light': ['#ffffff', 'light'],
+        'github-dark': ['#24292e', 'dark'],
+        'github-light': ['#ffffff', 'light'],
+        'dracula': ['#282A36', 'dark'],
+        'monokai': ['#272822', 'dark'],
+        'nord': ['#2e3440', 'dark'],
+        'tokyo-night': ['#1a1b26', 'dark'],
+        'one-dark-pro': ['#282c34', 'dark']
+      }
+      // Default theme palette, so first-time visitors also get final colors.
+      var DEFAULT_PALETTE = {
+        '--editor-background': 'rgb(40, 42, 54)',
+        '--color-bg-primary': '#282A36',
+        '--color-bg-secondary': '#21222C',
+        '--color-bg-tertiary': '#282A36',
+        '--color-border': '#191A21',
+        '--color-text-primary': '#F8F8F2',
+        '--color-text-secondary': '#bababa',
+        '--color-accent': '#FF79C6',
+        '--wb-active-border': '#FF79C6',
+        '--color-accent-hover': '#29b6f6',
+        '--color-success': '#50FA7B',
+        '--color-error': '#FF5555',
+        '--color-warning': '#F1FA8C',
+        '--color-info': '#BD93F9',
+        '--editor-scrollbar-thumb': 'rgba(121, 121, 121, 0.4)',
+        '--editor-scrollbar-thumb-hover': 'rgba(100, 100, 100, 0.7)',
+        '--editor-scrollbar-thumb-active': 'rgba(191, 191, 191, 0.4)',
+        '--console-text-primary': '#F8F8F2',
+        '--console-text-secondary': '#6272A4',
+        '--editor-line-number-foreground': '#6272A4',
+        '--theme-string': '#F1FA8C',
+        '--theme-number': '#BD93F9',
+        '--theme-keyword': '#FF79C6',
+        '--theme-comment': '#6272A4',
+        '--theme-function': '#50FA7B',
+        '--theme-boolean': '#FF79C6',
+        '--theme-property': '#8BE9FD',
+        '--theme-mtk14': 'rgb(189, 147, 249)',
+        '--surface-accent-foreground': '#000000'
+      }
+      var fontFile = 'jetbrains-mono'
+      try {
+        var embedMode = new URLSearchParams(location.search).get('embed')
+        var isLandingEmbed = embedMode === 'landing' || embedMode === 'showcase' || embedMode === 'agent-demo'
+        if (isLandingEmbed) root.dataset.embed = embedMode
+        var theme = DEFAULT_THEME
+        var raw = localStorage.getItem('xjs-settings')
+        if (raw && !isLandingEmbed) {
+          var saved = JSON.parse(raw)
+          if (saved && typeof saved.theme === 'string' && BG[saved.theme]) theme = saved.theme
+          if (saved && saved.fontFamily === 'Cascadia Code') fontFile = 'cascadia-code'
+        }
+        if (isLandingEmbed) fontFile = 'cascadia-code'
+        var entry = BG[theme]
+        var vars = { '--editor-background': entry[0], '--color-bg-primary': entry[0] }
+        var cached = JSON.parse(localStorage.getItem('gojs.theme-palette.v1') || 'null')
+        if (cached && !isLandingEmbed && cached.theme === theme && cached.vars) vars = cached.vars
+        else if (theme === DEFAULT_THEME) vars = DEFAULT_PALETTE
+        root.dataset.theme = theme
+        root.dataset.themeType = entry[1]
+        root.style.colorScheme = entry[1]
+        for (var name in vars) root.style.setProperty(name, vars[name])
+      } catch (e) {}
+
+      // Preload only the font the editor is going to use.
+      var font = document.createElement('link')
+      font.rel = 'preload'
+      font.as = 'font'
+      font.type = 'font/woff2'
+      font.crossOrigin = ''
+      font.href = '/fonts/' + fontFile + '-latin-400-normal.woff2'
+      document.head.appendChild(font)
+    })()
+  </script>
+
+  <link rel="stylesheet" href="/src/fonts.css" />
+  <link rel="stylesheet" href="/src/tailwind.css" />
+  <link rel="stylesheet" href="/src/style.css" />
+
+  <!-- Open Graph -->
+  <meta property="og:title" content="GoJS Playground — Run JavaScript &amp; TypeScript Online" />
+  <meta property="og:description"
+    content="Write JavaScript or TypeScript and see the result as you type. Free, with no sign-up." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://gojs.app/app/" />
+  <meta property="og:image" content="https://gojs.app/og.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="The GoJS playground showing TypeScript code with every value next to its line." />
+  <meta property="og:site_name" content="GoJS" />
+  <meta property="og:locale" content="en_US" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:creator" content="@midudev" />
+  <script type="module" src="/src/app.ts"></script>
+</head>
+
+<body>
+  <div id="app">
+    <h1 class="sr-only">GoJS: JavaScript and TypeScript playground</h1>
+    <!-- Solo desktop (franja arrastrable con los semáforos de macOS) y el demo del
+         agente del landing (marco con logo). En la web la app no tiene barra de título. -->
+    <header class="header" data-tauri-drag-region>
+      <a class="header-home-link" href="/" target="_top" aria-label="Back to GoJS home">
+        <img src="/gojs-64.webp" alt="" class="header-logo" width="18" height="18" decoding="async">
+      </a>
+      <span class="window-title" data-tauri-drag-region>GoJS</span>
+    </header>
+
+    <div class="workbench">
+    <main class="main-content">
+      <resize-panels style="height: 100%;" responsive-config='{
+        "default": "vertical",
+        "breakpoints": [
+          {
+            "query": "(min-width: 768px)",
+            "orientation": "horizontal"
+          }
+        ]
+      }'>
+        <div class="editor-panel">
+          <div class="editor-titlebar">
+            <div class="tabs-container">
+              <!-- Tabs are rendered here. -->
+            </div>
+            <div class="editor-actions" aria-label="Editor actions" role="toolbar">
+              <button id="autorun-toggle-button" class="icon-button editor-action" type="button" aria-label="Pause auto-run" aria-pressed="true">
+                <svg id="pause-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+                  <path d="M6 5m0 1a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1z" />
+                  <path d="M14 5m0 1a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1z" />
+                </svg>
+                <svg id="play-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" hidden>
+                  <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+                  <path d="M7 4v16l13 -8z" />
+                </svg>
+              </button>
+              <button id="runtime-toggle-button" class="icon-button editor-action runtime-toggle" type="button" hidden
+                title="Runtime: Browser sandbox" aria-label="Switch execution runtime">
+                <span id="runtime-browser-icon" class="runtime-web-icon" aria-hidden="true">
+                  <span class="runtime-language-logo runtime-language-logo-js">JS</span>
+                  <span class="runtime-language-logo runtime-language-logo-ts">TS</span>
+                </span>
+                <svg id="runtime-node-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 256 292"
+                  xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" hidden>
+                  <defs>
+                    <linearGradient id="nodejs__a" x1="68.188%" x2="27.823%" y1="17.487%" y2="89.755%">
+                      <stop offset="0%" stop-color="#41873F" />
+                      <stop offset="32.88%" stop-color="#418B3D" />
+                      <stop offset="63.52%" stop-color="#419637" />
+                      <stop offset="93.19%" stop-color="#3FA92D" />
+                      <stop offset="100%" stop-color="#3FAE2A" />
+                    </linearGradient>
+                    <linearGradient id="nodejs__c" x1="43.277%" x2="159.245%" y1="55.169%" y2="-18.306%">
+                      <stop offset="13.76%" stop-color="#41873F" />
+                      <stop offset="40.32%" stop-color="#54A044" />
+                      <stop offset="71.36%" stop-color="#66B848" />
+                      <stop offset="90.81%" stop-color="#6CC04A" />
+                    </linearGradient>
+                    <linearGradient id="nodejs__f" x1="-4.389%" x2="101.499%" y1="49.997%" y2="49.997%">
+                      <stop offset="9.192%" stop-color="#6CC04A" />
+                      <stop offset="28.64%" stop-color="#66B848" />
+                      <stop offset="59.68%" stop-color="#54A044" />
+                      <stop offset="86.24%" stop-color="#41873F" />
+                    </linearGradient>
+                    <path id="nodejs__b"
+                      d="M134.923 1.832c-4.344-2.443-9.502-2.443-13.846 0L6.787 67.801C2.443 70.244 0 74.859 0 79.745v132.208c0 4.887 2.715 9.502 6.787 11.945l114.29 65.968c4.344 2.444 9.502 2.444 13.846 0l114.29-65.968c4.344-2.443 6.787-7.058 6.787-11.945V79.745c0-4.886-2.715-9.501-6.787-11.944L134.923 1.832Z" />
+                    <path id="nodejs__e"
+                      d="M134.923 1.832c-4.344-2.443-9.502-2.443-13.846 0L6.787 67.801C2.443 70.244 0 74.859 0 79.745v132.208c0 4.887 2.715 9.502 6.787 11.945l114.29 65.968c4.344 2.444 9.502 2.444 13.846 0l114.29-65.968c4.344-2.443 6.787-7.058 6.787-11.945V79.745c0-4.886-2.715-9.501-6.787-11.944L134.923 1.832Z" />
+                  </defs>
+                  <path fill="url(#nodejs__a)"
+                    d="M134.923 1.832c-4.344-2.443-9.502-2.443-13.846 0L6.787 67.801C2.443 70.244 0 74.859 0 79.745v132.208c0 4.887 2.715 9.502 6.787 11.945l114.29 65.968c4.344 2.444 9.502 2.444 13.846 0l114.29-65.968c4.344-2.443 6.787-7.058 6.787-11.945V79.745c0-4.886-2.715-9.501-6.787-11.944L134.923 1.832Z" />
+                  <mask id="nodejs__d" fill="#fff"><use xlink:href="#nodejs__b" /></mask>
+                  <path fill="url(#nodejs__c)"
+                    d="M249.485 67.8 134.65 1.833c-1.086-.542-2.443-1.085-3.529-1.357L2.443 220.912c1.086 1.357 2.444 2.443 3.8 3.258l114.834 65.968c3.258 1.9 7.059 2.443 10.588 1.357L252.47 70.515c-.815-1.086-1.9-1.9-2.986-2.714Z"
+                    mask="url(#nodejs__d)" />
+                  <mask id="nodejs__g" fill="#fff"><use xlink:href="#nodejs__e" /></mask>
+                  <path fill="url(#nodejs__f)"
+                    d="M249.756 223.898c3.258-1.9 5.701-5.158 6.787-8.687L130.579.204c-3.258-.543-6.787-.272-9.773 1.628L6.786 67.53l122.979 224.238c1.628-.272 3.529-.815 5.158-1.63l114.833-66.239Z"
+                    mask="url(#nodejs__g)" />
+                </svg>
+                <span id="runtime-label" class="runtime-label">Web</span>
+              </button>
+              <button id="layout-toggle-button" class="icon-button editor-action" type="button"
+                aria-label="Switch to vertical layout" aria-pressed="true">
+                <svg id="layout-horizontal-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 5h16" />
+                  <path d="M4 19h16" />
+                  <path d="M4 9h7v6h-7z" />
+                  <path d="M13 9h7v6h-7z" />
+                </svg>
+                <svg id="layout-vertical-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"
+                  hidden>
+                  <path d="M5 4v16" />
+                  <path d="M19 4v16" />
+                  <path d="M9 4h6v7h-6z" />
+                  <path d="M9 13h6v7h-6z" />
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div id="editor"></div>
+          <div id="ai-autocomplete-status" class="ai-autocomplete-status" data-state="idle" role="status"
+            aria-live="polite" aria-atomic="true" hidden>
+            <span class="ai-autocomplete-status-icon" aria-hidden="true"></span>
+            <span class="ai-autocomplete-status-label"></span>
+          </div>
+        </div>
+
+        <div class="output-panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Output</h2>
+          </div>
+          <div id="output" class="output-content"></div>
+        </div>
+
+
+        <div class="chatbot-panel is-empty" id="chatbot-panel">
+          <div class="chatbot-header panel-header">
+            <h2 class="panel-title">Chat</h2>
+            <button id="chatbot-clear" class="chatbot-action-btn" title="Clear conversation" hidden>
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+                <path d="M4 7l16 0" />
+                <path d="M10 11l0 6" />
+                <path d="M14 11l0 6" />
+                <path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" />
+                <path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" />
+              </svg>
+            </button>
+          </div>
+          <div class="chatbot-messages" id="chatbot-messages"></div>
+          <div class="chatbot-suggestions" aria-label="Suggestions">
+            <p class="chatbot-suggestions-hint">Ask about your code or describe a change. The assistant runs locally.</p>
+            <button type="button" class="chatbot-suggestion" data-prompt="Explain this code">Explain this code</button>
+            <button type="button" class="chatbot-suggestion" data-prompt="What does it print?">What does it print?</button>
+            <button type="button" class="chatbot-suggestion" data-prompt="Fix the errors">Fix the errors</button>
+          </div>
+          <section id="chatbot-queue" class="chatbot-queue" aria-labelledby="chatbot-queue-label" hidden>
+            <button id="chatbot-queue-toggle" class="chatbot-queue-toggle" type="button" aria-expanded="true"
+              aria-controls="chatbot-queue-list">
+              <span id="chatbot-queue-label" class="chatbot-queue-label" aria-live="polite">0 Queued</span>
+              <svg class="chatbot-queue-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                aria-hidden="true">
+                <path d="M6 9l6 6l6 -6" />
+              </svg>
+            </button>
+            <ol id="chatbot-queue-list" class="chatbot-queue-list"></ol>
+          </section>
+          <div class="chatbot-composer">
+            <div id="chatbot-context" class="chatbot-context" hidden></div>
+            <textarea id="chatbot-input" class="chatbot-input"
+              placeholder="Ask a question or request a code change..." rows="1" disabled></textarea>
+            <div class="chatbot-composer-bar">
+              <div class="chatbot-model-selector">
+                <button id="chatbot-model-trigger" class="chatbot-model-trigger" type="button"
+                  aria-haspopup="listbox" aria-expanded="false">
+                  <span id="chatbot-model-label" class="chatbot-model-label">Auto</span>
+                  <svg class="chatbot-model-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+                    <path d="M6 9l6 6l6 -6" />
+                  </svg>
+                </button>
+                <div id="chatbot-model-menu" class="chatbot-model-menu" role="listbox" hidden></div>
+              </div>
+              <div class="chatbot-composer-actions">
+                <button id="chatbot-send" class="chatbot-send-btn" disabled title="Send message"
+                  aria-label="Send message">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+                    <path d="M12 5l0 14" />
+                    <path d="M18 11l-6 -6" />
+                    <path d="M6 11l6 -6" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </resize-panels>
+    </main>
+
+    <nav class="activity-bar" aria-label="Panels">
+      <!-- Solo móvil: elige la vista a pantalla completa. -->
+      <button class="icon-button activity-item mobile-view-item" type="button" data-view="editor" aria-label="Code"
+        aria-pressed="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M7 8l-4 4l4 4" />
+          <path d="M17 8l4 4l-4 4" />
+          <path d="M14 4l-4 16" />
+        </svg>
+      </button>
+      <button class="icon-button activity-item mobile-view-item" type="button" data-view="output" aria-label="Output"
+        aria-pressed="false">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M8 9l3 3l-3 3" />
+          <path d="M13 15l3 0" />
+          <path d="M3 8a4 4 0 0 1 4 -4h10a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-10a4 4 0 0 1 -4 -4z" />
+        </svg>
+      </button>
+      <button class="icon-button activity-item mobile-view-item" type="button" data-view="chat" aria-label="Chat"
+        aria-pressed="false">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M8 9h8" />
+          <path d="M8 13h6" />
+          <path d="M18 4a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-5l-5 3v-3h-2a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3h12z" />
+        </svg>
+      </button>
+      <button id="ai-toggle-button" class="icon-button activity-item" type="button" aria-label="Turn off the AI assistant" aria-pressed="true">
+        <svg id="robot-off-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
+          fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"
+          aria-hidden="true" hidden>
+          <path d="M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2zm0 -12a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2zm-7 12a6 6 0 0 1 6 -6a6 6 0 0 1 -6 -6a6 6 0 0 1 -6 6a6 6 0 0 1 6 6z" />
+          <path d="M3 3l18 18" />
+        </svg>
+        <svg id="robot-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2zm0 -12a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2zm-7 12a6 6 0 0 1 6 -6a6 6 0 0 1 -6 -6a6 6 0 0 1 -6 6a6 6 0 0 1 6 6z" />
+        </svg>
+      </button>
+      <button id="history-button" class="icon-button activity-item" type="button" aria-label="Version history"
+        aria-controls="history-modal" aria-expanded="false">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+          stroke-linecap="round" stroke-linejoin="round">
+          <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+          <path d="M12 8l0 4l2 2" />
+          <path d="M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5" />
+        </svg>
+      </button>
+      <div class="activity-bar-spacer"></div>
+      <a id="issue-button" class="icon-button activity-item" href="https://github.com/midudev/gojs/issues/new"
+        target="_blank" rel="noopener noreferrer" aria-label="Report an issue">
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+          <path d="M9 9v-1a3 3 0 0 1 6 0v1" />
+          <path d="M8 9h8a6 6 0 0 1 1 3v3a5 5 0 0 1 -10 0v-3a6 6 0 0 1 1 -3" />
+          <path d="M3 13l4 0" />
+          <path d="M17 13l4 0" />
+          <path d="M12 20l0 -6" />
+          <path d="M4 19l3.35 -2" />
+          <path d="M20 19l-3.35 -2" />
+          <path d="M4 7l3.75 2.4" />
+          <path d="M20 7l-3.75 2.4" />
+        </svg>
+      </a>
+      <button id="settings-button" class="icon-button activity-item" type="button" aria-label="Settings"
+        aria-controls="settings-modal" aria-expanded="false">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+          stroke-linecap="round" stroke-linejoin="round">
+          <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+          <path
+            d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065z" />
+          <path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0" />
+        </svg>
+      </button>
+    </nav>
+    </div>
+
+    <footer class="status-bar" aria-label="Status bar">
+      <div class="status-bar-group">
+        <a class="status-item status-brand" href="/" target="_top" aria-label="Back to GoJS home">
+          <img src="/gojs-64.webp" alt="" width="14" height="14" decoding="async">
+          <span>GoJS</span>
+        </a>
+        <span id="status-runtime" class="status-item">Browser</span>
+        <span id="status-run" class="status-item" role="status" aria-live="polite"></span>
+      </div>
+      <div class="status-bar-group">
+        <span id="status-cursor" class="status-item">Ln 1, Col 1</span>
+        <button id="status-language" class="status-item status-language" type="button"
+          aria-label="Editor language: TypeScript" aria-haspopup="menu" aria-expanded="false"
+          aria-controls="status-language-menu" popovertarget="status-language-menu"
+          aria-describedby="tooltip-language" disabled>TypeScript</button>
+        <div id="status-language-menu" class="status-language-menu" popover="auto" role="menu" aria-label="Editor language">
+          <button type="button" role="menuitemradio" aria-checked="true" data-language="typescript" tabindex="-1">TypeScript</button>
+          <button type="button" role="menuitemradio" aria-checked="false" data-language="javascript" tabindex="-1">JavaScript</button>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Tooltips (Popover API - hint) for header actions -->
+    <div id="tooltip-autorun" class="tooltip" popover="hint">Pause auto-run</div>
+    <div id="tooltip-ai" class="tooltip" popover="hint">Turn off the AI assistant</div>
+    <div id="tooltip-layout" class="tooltip" popover="hint">Switch to vertical layout</div>
+    <div id="tooltip-history" class="tooltip" popover="hint">Version history</div>
+    <div id="tooltip-issue" class="tooltip" popover="hint">Report an issue</div>
+    <div id="tooltip-settings" class="tooltip" popover="hint">Settings</div>
+    <div id="tooltip-language" class="tooltip" popover="hint" role="tooltip">Select syntax language</div>
+
+    <!-- Editor side panels -->
+    <aside id="history-modal" class="editor-side-panel history-side-panel" aria-labelledby="history-title"
+      aria-describedby="history-subtitle" aria-hidden="true" hidden>
+      <div class="modal-content side-panel-surface">
+        <div class="modal-header">
+          <div>
+            <h2 id="history-title">Version history</h2>
+            <p id="history-subtitle" class="modal-subtitle"></p>
+          </div>
+          <div class="history-header-actions">
+            <button id="history-save" class="history-btn" type="button" aria-label="Save version"
+              title="Save the current code as a version">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+                <path d="M6 4h10l4 4v10a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2" />
+                <path d="M12 14m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
+                <path d="M14 4l0 4l-6 0l0 -4" />
+              </svg>
+            </button>
+            <button id="close-history" class="close-button" type="button" aria-label="Close history">×</button>
+          </div>
+        </div>
+        <div class="modal-body history-body">
+          <div id="history-list" class="history-list" role="list" aria-label="Saved versions"></div>
+          <p id="history-empty" class="history-empty" hidden>
+            No versions yet. A snapshot is saved every time your code runs, or when you click “Save version”.
+          </p>
+        </div>
+      </div>
+    </aside>
+
+    <aside id="settings-modal" class="editor-side-panel settings-side-panel" aria-labelledby="settings-title"
+      aria-hidden="true" hidden>
+      <div class="modal-content side-panel-surface">
+        <div class="modal-header">
+          <div>
+            <h2 id="settings-title">Settings</h2>
+          </div>
+          <button id="close-settings" class="close-button" type="button" aria-label="Close settings">×</button>
+        </div>
+        <div class="modal-body">
+          <div class="settings-tabs" role="tablist" aria-label="Settings sections">
+            <button id="settings-tab-appearance" class="settings-tab active" type="button" role="tab"
+              aria-selected="true" aria-controls="settings-panel-appearance" data-tab="appearance">
+              <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+                <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+                <path
+                  d="M12 21a9 9 0 0 1 0 -18c4.97 0 9 3.582 9 8c0 1.06 -.474 2.078 -1.318 2.828c-.844 .75 -1.989 1.172 -3.182 1.172h-2.5a2 2 0 0 0 -1 3.75a1.3 1.3 0 0 1 -1 2.25" />
+                <path d="M8.5 10.5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
+                <path d="M12.5 7.5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
+                <path d="M16.5 10.5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
+              </svg>
+              <span>Appearance</span>
+            </button>
+            <button id="settings-tab-formatting" class="settings-tab" type="button" role="tab" aria-selected="false"
+              aria-controls="settings-panel-formatting" tabindex="-1" data-tab="formatting">
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="1">
+                <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+                <path d="M13.5 6.5l4 4" />
+                <path d="M15 19l2 2l4 -4" />
+              </svg>
+              <span>Formatting</span>
+            </button>
+            <button id="settings-tab-advanced" class="settings-tab" type="button" role="tab" aria-selected="false"
+              aria-controls="settings-panel-advanced" tabindex="-1" data-tab="advanced">
+              <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+                <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+                <path
+                  d="M12.501 20.93c-.866 .25 -1.914 -.166 -2.176 -1.247a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.074 .26 1.49 1.296 1.252 2.158" />
+                <path d="M19 22v-6" />
+                <path d="M22 19l-3 -3l-3 3" />
+                <path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0" />
+              </svg>
+              <span>Advanced</span>
+            </button>
+            <button id="settings-tab-runtime" class="settings-tab" type="button" role="tab" aria-selected="false"
+              aria-controls="settings-panel-runtime" tabindex="-1" data-tab="runtime" hidden>
+              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+                <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+                <path d="M12 3l7.794 4.5v9l-7.794 4.5l-7.794 -4.5v-9z" />
+                <path d="M12 12l7.794 -4.5" />
+                <path d="M12 12l0 9" />
+                <path d="M12 12l-7.794 -4.5" />
+              </svg>
+              <span>Runtime</span>
+            </button>
+          </div>
+          <div class="settings-content">
+            <!-- Appearance Tab -->
+            <div id="settings-panel-appearance" class="settings-panel active" role="tabpanel"
+              aria-labelledby="settings-tab-appearance" data-panel="appearance">
+              <div class="setting-item">
+                <label for="setting-theme">Theme</label>
+                <select id="setting-theme">
+                  <option value="vitesse-dark">Vitesse Dark</option>
+                  <option value="vitesse-light">Vitesse Light</option>
+                  <option value="github-dark">GitHub Dark</option>
+                  <option value="github-light">GitHub Light</option>
+                  <option value="dracula">Dracula</option>
+                  <option value="monokai">Monokai</option>
+                  <option value="nord">Nord</option>
+                  <option value="tokyo-night">Tokyo Night</option>
+                  <option value="one-dark-pro">One Dark Pro</option>
+                </select>
+              </div>
+              <div class="setting-item">
+                <label for="setting-font-family">Font family</label>
+                <select id="setting-font-family">
+                  <option value="JetBrains Mono">JetBrains Mono</option>
+                  <option value="Cascadia Code">Cascadia Code</option>
+                </select>
+              </div>
+              <div class="setting-item">
+                <label for="setting-font-size">Font size</label>
+                <input type="number" id="setting-font-size" min="10" max="30" value="14" />
+              </div>
+              <div id="setting-menu-bar-item" class="setting-item-checkbox" hidden>
+                <input type="checkbox" id="setting-menu-bar" checked />
+                <label for="setting-menu-bar">Show menu bar</label>
+              </div>
+              <div class="setting-item-checkbox">
+                <input type="checkbox" id="setting-minimap" />
+                <label for="setting-minimap">Show minimap</label>
+              </div>
+              <div class="setting-item-checkbox">
+                <input type="checkbox" id="setting-line-numbers" checked />
+                <label for="setting-line-numbers">Show line numbers</label>
+              </div>
+              <div class="setting-item-checkbox">
+                <input type="checkbox" id="setting-line-timings" checked />
+                <label for="setting-line-timings">Show execution time per line</label>
+              </div>
+              <div class="setting-item-checkbox">
+                <input type="checkbox" id="setting-word-wrap" />
+                <label for="setting-word-wrap">Wrap long lines</label>
+              </div>
+              <div class="setting-item-checkbox">
+                <input type="checkbox" id="setting-font-ligatures" checked />
+                <label for="setting-font-ligatures">Enable font ligatures</label>
+              </div>
+              <div class="setting-item-checkbox">
+                <input type="checkbox" id="setting-sticky-scroll" checked />
+                <label for="setting-sticky-scroll">Sticky scroll (pin scope headers)</label>
+              </div>
+              <div class="setting-item-checkbox">
+                <input type="checkbox" id="setting-indent-guides" checked />
+                <label for="setting-indent-guides">Show indentation guides</label>
+              </div>
+              <div class="setting-item">
+                <label for="setting-render-whitespace">Render whitespace</label>
+                <select id="setting-render-whitespace">
+                  <option value="none">None — hide spaces and tabs</option>
+                  <option value="boundary">Boundary — hide single spaces between words</option>
+                  <option value="selection">Selection — only inside selected text</option>
+                  <option value="trailing">Trailing — only spaces at end of line</option>
+                  <option value="all">All — show every space and tab</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Formatting Tab -->
+            <div id="settings-panel-formatting" class="settings-panel" role="tabpanel"
+              aria-labelledby="settings-tab-formatting" data-panel="formatting" hidden>
+              <div class="setting-item-checkbox">
+                <input type="checkbox" id="setting-auto-format" />
+                <label for="setting-auto-format">Automatically format code on run</label>
+              </div>
+              <div class="setting-item">
+                <label for="setting-print-width">Print width</label>
+                <input type="number" id="setting-print-width" min="40" max="200" value="80" />
+              </div>
+              <div class="setting-item">
+                <label for="setting-tab-width">Tab width</label>
+                <input type="number" id="setting-tab-width" min="1" max="8" value="2" />
+              </div>
+              <div class="setting-item-checkbox">
+                <input type="checkbox" id="setting-semi" checked />
+                <label for="setting-semi">Print semicolons at the ends of statements</label>
+              </div>
+              <div class="setting-item-checkbox">
+                <input type="checkbox" id="setting-single-quote" />
+                <label for="setting-single-quote">Use single quotes instead of double quotes</label>
+              </div>
+              <div class="setting-item">
+                <label for="setting-quote-props">Quote props</label>
+                <select id="setting-quote-props">
+                  <option value="as-needed">as-needed</option>
+                  <option value="consistent">consistent</option>
+                  <option value="preserve">preserve</option>
+                </select>
+              </div>
+              <div class="setting-item-checkbox">
+                <input type="checkbox" id="setting-jsx-single-quote" />
+                <label for="setting-jsx-single-quote">Use single quotes instead of double quotes in JSX</label>
+              </div>
+              <div class="setting-item">
+                <label for="setting-trailing-comma">Trailing commas</label>
+                <select id="setting-trailing-comma">
+                  <option value="none">none</option>
+                  <option value="es5">es5</option>
+                  <option value="all">all</option>
+                </select>
+              </div>
+              <div class="setting-item-checkbox">
+                <input type="checkbox" id="setting-bracket-spacing" checked />
+                <label for="setting-bracket-spacing">Print spaces between brackets in object literals</label>
+              </div>
+              <div class="setting-item">
+                <label for="setting-arrow-parens">Arrow function parentheses</label>
+                <select id="setting-arrow-parens">
+                  <option value="always">always</option>
+                  <option value="avoid">avoid</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Advanced Tab -->
+            <div id="settings-panel-advanced" class="settings-panel" role="tabpanel"
+              aria-labelledby="settings-tab-advanced" data-panel="advanced" hidden>
+              <div class="setting-group">
+                <div class="setting-group-header">
+                  <h3>AI Assistant</h3>
+                  <p>Choose which model the chat uses and manage its local installation.</p>
+                </div>
+                <div class="setting-item">
+                  <label for="setting-ai-model">Model</label>
+                  <select id="setting-ai-model"></select>
+                </div>
+                <div id="setting-ai-model-meta" class="setting-help"></div>
+                <div id="setting-ai-storage-usage" class="setting-help" aria-live="polite">
+                  Calculating local AI storage...
+                </div>
+                <div id="setting-ai-model-status" class="setting-status">Checking model status...</div>
+                <div class="setting-actions">
+                  <button id="setting-ai-model-install" type="button" class="settings-action-button">
+                    Download and load
+                  </button>
+                  <button id="setting-ai-model-uninstall" type="button" class="settings-action-button danger">
+                    Uninstall
+                  </button>
+                  <button id="setting-ai-clear-local-data" type="button" class="settings-action-button danger"
+                    aria-describedby="setting-ai-storage-usage setting-ai-model-status">
+                    Clear all local AI data
+                  </button>
+                </div>
+              </div>
+              <div class="setting-item">
+                <label for="setting-debounce">Auto-run delay (ms)</label>
+                <input type="number" id="setting-debounce" min="100" max="5000" step="100" value="400" />
+              </div>
+              <div class="setting-item-checkbox">
+                <input type="checkbox" id="setting-auto-log-expressions" checked />
+                <label for="setting-auto-log-expressions">Automatically log expressions</label>
+              </div>
+              <div class="setting-item-checkbox">
+                <input type="checkbox" id="setting-format-on-paste" checked />
+                <label for="setting-format-on-paste">Format on paste</label>
+              </div>
+              <div class="setting-item-checkbox">
+                <input type="checkbox" id="setting-format-on-type" checked />
+                <label for="setting-format-on-type">Format on type</label>
+              </div>
+            </div>
+
+            <!-- Runtime Tab (desktop only) -->
+            <div id="settings-panel-runtime" class="settings-panel" role="tabpanel"
+              aria-labelledby="settings-tab-runtime" data-panel="runtime" hidden>
+              <div class="setting-group">
+                <div class="setting-group-header">
+                  <h3>Execution runtime</h3>
+                  <p>Choose where your code runs. Node.js runs it natively — real npm packages, filesystem and the
+                    full standard library.</p>
+                </div>
+                <div class="setting-item">
+                  <label for="setting-runtime">Runtime</label>
+                  <select id="setting-runtime">
+                    <option value="browser">Browser sandbox (Web Worker)</option>
+                    <option value="node">Node.js (native)</option>
+                  </select>
+                </div>
+                <div id="setting-node-status" class="setting-status">Checking Node.js runtime...</div>
+                <p class="runtime-security-notice" role="note">
+                  Native Node.js code runs with your user permissions and can access local files, processes, and the
+                  network. Only run code and install packages you trust.
+                </p>
+              </div>
+
+              <div class="setting-group">
+                <div class="setting-group-header">
+                  <h3>Dependencies</h3>
+                  <p>Packages installed with native <code>npm</code> into the GoJS workspace. Import them from your
+                    code just like a normal Node project.</p>
+                </div>
+                <div class="deps-add-row">
+                  <input type="text" id="deps-add-name" class="deps-input" placeholder="package name (e.g. lodash)"
+                    autocomplete="off" spellcheck="false" />
+                  <input type="text" id="deps-add-version" class="deps-input deps-input-version"
+                    placeholder="version (optional)" autocomplete="off" spellcheck="false" />
+                  <button id="deps-add-button" type="button" class="settings-action-button">Install</button>
+                </div>
+                <div id="deps-status" class="setting-help" aria-live="polite"></div>
+                <ul id="deps-list" class="deps-list" aria-live="polite">
+                  <li class="deps-empty">No dependencies installed yet.</li>
+                </ul>
+                <div class="setting-actions">
+                  <button id="deps-refresh-button" type="button" class="settings-action-button">Refresh</button>
+                  <button id="deps-reveal-button" type="button" class="settings-action-button">Open workspace
+                    folder</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</body>
+
+</html>

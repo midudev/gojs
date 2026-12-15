@@ -1,12 +1,15 @@
 import { defineConfig, type Plugin } from 'vite'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { buildSync } from 'esbuild'
+import { buildSync, transformSync } from 'esbuild'
 import ts from 'typescript'
-import { patchLanguageSetup, patchLanguageWorker } from './scripts/monaco-language-mode.mjs'
+import { patchLanguageSetup, patchLanguageWorker, replaceOnce } from './scripts/monaco-language-mode.mjs'
+import { deferLanguageRegistration, sliceModuleEvaluation } from './scripts/monaco-startup.mjs'
+import { siteHtml } from './scripts/vite-html.mjs'
 
 // El worker LSP de modern-monaco hace `import ts from "typescript"` y llama a
 // `createLanguageService`. TypeScript 7+ es nativo y ya no exporta esa API, así
@@ -19,6 +22,8 @@ if (typeof ts.createLanguageService !== 'function') {
 
 const MODERN_MONACO_DIST = dirname(fileURLToPath(import.meta.resolve('modern-monaco')))
 const MODERN_MONACO_INDEX_PATH = join(MODERN_MONACO_DIST, 'index.mjs')
+const MODERN_MONACO_CORE_PATH = join(MODERN_MONACO_DIST, 'core.mjs')
+const MODERN_MONACO_WASM_PATH = join(MODERN_MONACO_DIST, 'shiki-wasm.mjs')
 const MODERN_MONACO_FILES = [
   'cache.mjs',
   'editor-core.mjs',
@@ -47,20 +52,75 @@ const TYPESCRIPT_WORKER_SOURCE = buildSync({
   write: false,
 }).outputFiles[0].contents
 
-function readModernMonacoAsset(relativePath: (typeof MODERN_MONACO_FILES)[number]) {
-  if (relativePath === 'lsp/typescript/setup.mjs') {
-    return patchLanguageSetup(readFileSync(join(MODERN_MONACO_DIST, relativePath), 'utf8'))
-  }
-  return relativePath === TYPESCRIPT_WORKER_PATH
-    ? TYPESCRIPT_WORKER_SOURCE
-    : readFileSync(join(MODERN_MONACO_DIST, relativePath))
+type ModernMonacoFile = (typeof MODERN_MONACO_FILES)[number]
+
+function readModernMonacoAsset(relativePath: ModernMonacoFile): string {
+  if (relativePath === TYPESCRIPT_WORKER_PATH) return TYPESCRIPT_WORKER_SOURCE
+  const source = readFileSync(join(MODERN_MONACO_DIST, relativePath), 'utf8')
+  if (relativePath === 'lsp/typescript/setup.mjs') return patchLanguageSetup(source)
+  if (relativePath === 'editor-core.mjs') return sliceModuleEvaluation(source)
+  return source
 }
 
-function modernMonacoAssets(): Plugin {
+// Production copies of those files. modern-monaco ships them unminified (8 MB for
+// the editor alone), and they live in a folder named after their contents so
+// browsers can cache them forever.
+function buildModernMonacoAssets() {
+  const files = MODERN_MONACO_FILES.map((relativePath) => {
+    const source = readModernMonacoAsset(relativePath)
+    const isMinified = relativePath === TYPESCRIPT_WORKER_PATH
+    return {
+      relativePath,
+      source: isMinified ? source : transformSync(source, { minify: true, format: 'esm', target: 'esnext' }).code,
+    }
+  })
+  const hash = createHash('sha256')
+  for (const { relativePath, source } of files) hash.update(relativePath).update(source)
+  return { files, baseUrl: `/modern-monaco/${hash.digest('hex').slice(0, 10)}/` }
+}
+
+function modernMonacoAssets(): Plugin & { api: { editorCoreUrl: () => string } } {
+  let assets: ReturnType<typeof buildModernMonacoAssets> = { files: [], baseUrl: '/modern-monaco/dev/' }
+
   return {
     name: 'modern-monaco-assets',
+    api: { editorCoreUrl: () => `${assets.baseUrl}editor-core.mjs` },
+    configResolved(config) {
+      if (config.command === 'build') assets = buildModernMonacoAssets()
+    },
     load(id) {
-      if (id.split('?', 1)[0] !== MODERN_MONACO_INDEX_PATH) return null
+      const path = id.split('?', 1)[0]
+
+      // modern-monaco loads the editor and the language services from esm.sh
+      // unless told otherwise. Point it to the copies served by GoJS.
+      if (path === MODERN_MONACO_CORE_PATH) {
+        let source = deferLanguageRegistration(readFileSync(path, 'utf8'))
+        for (const [name, original, file] of [
+          ['editorCoreModuleUrl', '`${cdnUrl}/es2022/editor-core.mjs`', 'editor-core.mjs'],
+          ['lspModuleUrl', '`${cdnUrl}/es2022/lsp.mjs`', 'lsp/index.mjs'],
+        ]) {
+          const url = JSON.stringify(`${assets.baseUrl}${file}`)
+          source = replaceOnce(source, `let ${name} = ${original};`, `let ${name} = ${url};`, `core.mjs ${name}`)
+        }
+        return source
+      }
+
+      // The highlighting engine is inlined as base64. As a file it is 30% smaller,
+      // compiles while it downloads and keeps 600 KB of text out of the main chunk.
+      if (path === MODERN_MONACO_WASM_PATH) {
+        return `import wasmUrl from ${JSON.stringify(`${join(MODERN_MONACO_DIST, 'onig.wasm')}?url`)}
+export async function getWasmInstance(imports) {
+  const response = await fetch(wasmUrl)
+  // Streaming needs the right MIME type, and webviews may not support it on tauri://.
+  const canStream = location.protocol !== 'tauri:' && response.headers.get('content-type') === 'application/wasm'
+  const { instance } = canStream
+    ? await WebAssembly.instantiateStreaming(response, imports)
+    : await WebAssembly.instantiate(await response.arrayBuffer(), imports)
+  return instance.exports
+}`
+      }
+
+      if (path !== MODERN_MONACO_INDEX_PATH) return null
       // GoJS maps jsx -> javascript and tsx -> typescript, so the 450 KB of
       // standalone jsx/tsx TextMate grammars in modern-monaco are never used.
       return readFileSync(MODERN_MONACO_INDEX_PATH, 'utf8')
@@ -77,35 +137,38 @@ function modernMonacoAssets(): Plugin {
           response: { statusCode: number; setHeader(name: string, value: string): void; end(body?: unknown): void },
           next: () => void,
         ) => {
-          const prefix = '/modern-monaco/'
+          const prefix = assets.baseUrl
           const url = request.url?.split('?', 1)[0]
           if (!url?.startsWith(prefix)) return next()
 
           const relativePath = decodeURIComponent(url.slice(prefix.length))
-          if (!MODERN_MONACO_FILES.includes(relativePath as (typeof MODERN_MONACO_FILES)[number])) {
+          if (!MODERN_MONACO_FILES.includes(relativePath as ModernMonacoFile)) {
             response.statusCode = 404
             response.end()
             return
           }
 
           response.setHeader('Content-Type', 'text/javascript; charset=utf-8')
-          response.end(readModernMonacoAsset(relativePath as (typeof MODERN_MONACO_FILES)[number]))
+          response.end(readModernMonacoAsset(relativePath as ModernMonacoFile))
         },
       )
     },
     generateBundle() {
-      for (const relativePath of MODERN_MONACO_FILES) {
-        this.emitFile({
-          type: 'asset',
-          fileName: `modern-monaco/${relativePath}`,
-          source: readModernMonacoAsset(relativePath),
-        })
+      for (const { relativePath, source } of assets.files) {
+        this.emitFile({ type: 'asset', fileName: `${assets.baseUrl.slice(1)}${relativePath}`, source })
       }
     },
   }
 }
 
+const ROOT = dirname(fileURLToPath(import.meta.url))
+const { version } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
+const monacoAssets = modernMonacoAssets()
+
 export default defineConfig({
+  // Two documents: the landing (/) and the playground (/app/). Unknown URLs are a
+  // 404, like in production.
+  appType: 'mpa',
   server: {
     host: '127.0.0.1',
     port: 5555,
@@ -115,6 +178,17 @@ export default defineConfig({
   build: {
     target: 'esnext',
     minify: 'esbuild',
+    // Safari 17+, Chrome and Firefox support modulepreload. Older browsers only
+    // lose the head start.
+    modulePreload: { polyfill: false },
+    rolldownOptions: {
+      input: ['index.html', 'app/index.html', '404.html'].map((file) => join(ROOT, file)),
+      output: {
+        // The editor always needs the @types/node files together: one request
+        // instead of 89, and they compress better as a whole.
+        codeSplitting: { groups: [{ name: 'node-types', test: /\/node_modules\/@types\/node\// }] },
+      },
+    },
   },
   worker: {
     // Emitir los workers como módulos ES (type: 'module'). Necesario para que el
@@ -129,5 +203,5 @@ export default defineConfig({
     // el LSP de TypeScript esperando para siempre con "Loading..." en sugerencias.
     exclude: ['modern-monaco'],
   },
-  plugins: [modernMonacoAssets(), react(), tailwindcss()],
+  plugins: [monacoAssets, siteHtml({ version, editorCoreUrl: monacoAssets.api.editorCoreUrl }), react(), tailwindcss()],
 })

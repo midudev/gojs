@@ -1,0 +1,16 @@
+# The build adds a one-year rule for every file in /assets/, /modern-monaco/ and
+# /fonts/ (see scripts/vite-html.mjs).
+
+# Stable names: one day from cache, then refreshed in the background.
+/*.webp
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/*.png
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/*.jpg
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/*.svg
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/*.ico
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/*.webmanifest
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800

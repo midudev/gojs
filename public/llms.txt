@@ -1,0 +1,20 @@
+# GoJS
+
+> A free, open-source JavaScript and TypeScript playground. It shows the value of every expression next to its line, times each statement, and includes an AI assistant that runs on the user's machine.
+
+GoJS runs in the browser at https://gojs.app/app/ with no account, and as a desktop app for macOS, Windows, and Linux. It is MIT licensed and built by midudev. It is not related to the GoJS diagramming library by Northwoods Software.
+
+- Browser: code runs in an isolated Web Worker. Bare imports load from esm.sh.
+- Desktop: adds a bundled Node.js runtime, npm packages, and local files.
+- AI: Chrome's Prompt API or WebLLM in the browser, llama.cpp on desktop. Inference is local.
+
+## Pages
+
+- [Home](https://gojs.app/): features, pricing (free), and desktop downloads
+- [Playground](https://gojs.app/app/): the web app
+
+## Project
+
+- [Source code](https://github.com/midudev/gojs): repository and documentation
+- [Desktop downloads](https://github.com/midudev/gojs/releases/latest): installers for macOS, Windows, and Linux
+- [Issues](https://github.com/midudev/gojs/issues): bug reports and requests

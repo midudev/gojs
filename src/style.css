@@ -735,11 +735,35 @@ html[data-embed] .main-content {
   position: relative;
 }
 
-/* Hasta que Monaco pinta el código coloreado (ver revealWorkbench en main.ts),
-   pestañas y editor ocupan su sitio pero no se ven. */
-html[data-workbench-pending] .tabs-container > *,
-html[data-workbench-pending] #editor > * {
+/* Hasta que Monaco pinta el código coloreado (ver revealWorkbench en main.ts), el
+   editor ocupa su sitio pero no se ve. Encima está su copia (editor-snapshot.ts). */
+html[data-embed][data-workbench-pending] .tabs-container > *,
+html[data-workbench-pending] #editor > :not(.editor-snapshot) {
   visibility: hidden;
+}
+
+html[data-workbench-pending] #editor {
+  position: relative;
+}
+
+.editor-snapshot {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow: hidden;
+  white-space: pre;
+  tab-size: 2;
+  pointer-events: none;
+}
+
+.editor-snapshot__numbers {
+  flex: none;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.editor-snapshot__code {
+  flex: 1 0 auto;
 }
 
 /* Columna superpuesta que muestra el tiempo de ejecución de cada línea, a la
