@@ -1,8 +1,0 @@
-{
-  "name": "gojs",
-  "compatibility_date": "2025-10-02",
-  "assets": {
-    "directory": "./dist",
-    "not_found_handling": "404-page"
-  }
-}
