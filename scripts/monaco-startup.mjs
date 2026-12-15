@@ -27,6 +27,20 @@ ${sliced}`
 }
 
 /**
+ * Monaco creates an Error while it loads, only to compare against it later. To record
+ * its stack, V8 parses the whole 4 MB module again: 160 ms on a phone. Nobody reads
+ * that stack, so create the same object without one.
+ */
+export function skipSentinelStack(source) {
+  return replaceOnce(
+    source,
+    'this._parseError = new Error();',
+    'this._parseError = Object.create(Error.prototype);',
+    'editor-core.mjs parse error sentinel',
+  )
+}
+
+/**
  * core.mjs registers every language it knows, and Monaco rebuilds its whole
  * registry each time. The editor only needs two to start: the rest (code blocks
  * in AI answers) wait for idle time.

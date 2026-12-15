@@ -64,6 +64,7 @@ import {
 } from './history'
 import { computeLineDiff, type DiffLine } from './diff'
 import { saveEditorSnapshot } from './capture-editor-snapshot'
+import { loadHighlighter } from './highlighter'
 import { removeEditorSnapshot } from './editor-snapshot'
 import { $, $$ } from './dom'
 import { chatbot, ChatbotState } from './chatbot'
@@ -104,6 +105,7 @@ import { getLlamaInfo, type LlamaInfo, type LlamaModelInfo } from './llama-runti
 import { getMenuBarInfo, setMenuBarVisible } from './native-menu-bar'
 import { registerAiAutocomplete } from './ai-autocomplete'
 import { destroyAutocompleteValidator, rankAutocompleteCandidates } from './ai-autocomplete-validator'
+import nodeTypesUrl from 'virtual:node-types-url'
 import { NODE_TYPES_FILES, NODE_TYPES_VERSION } from './node-types.generated'
 import type { Runtime } from './storage'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
@@ -1447,13 +1449,12 @@ let loadedMonacoThemes: any[] = []
 // referencias (donde viven las declaraciones `declare module "node:os"`, etc.).
 // La lista se genera desde el paquete instalado con `pnpm types:node`.
 //
-// Cargamos el texto fuente desde el propio bundle. `?url` no sirve en desarrollo:
-// Vite interpreta un .d.ts solicitado directamente como TypeScript y devuelve un
-// módulo vacío. `?raw` conserva las declaraciones tanto en web como en Tauri.
-const NODE_TYPES_LOADERS = import.meta.glob('/node_modules/@types/node/**/*.d.ts', {
-  query: '?raw',
-  import: 'default',
-}) as Record<string, () => Promise<string>>
+// Todas las declaraciones en un único JSON del propio bundle (scripts/vite-node-types.mjs).
+async function fetchNodeTypeSources(): Promise<Record<string, string>> {
+  const response = await fetch(nodeTypesUrl)
+  if (!response.ok) throw new Error(`Could not load Node.js types (${response.status})`)
+  return response.json()
+}
 
 const NODE_TYPES_ROOT = '@types/node'
 const NODE_MODULE_TYPE_FILES = NODE_TYPES_FILES.filter(
@@ -1493,6 +1494,9 @@ async function populateMonacoWorkspace(workspace: Workspace): Promise<Map<string
     }
   }
 
+  // Una sola descarga, y solo si falta algún fichero en el workspace persistente.
+  let sources: Promise<Record<string, string>> | null = null
+
   await Promise.all(
     NODE_TYPES_FILES.map(async (file) => {
       const workspacePath = `${NODE_TYPES_ROOT}/${file}`
@@ -1504,12 +1508,10 @@ async function populateMonacoWorkspace(workspace: Workspace): Promise<Map<string
         // La versión del workspace aún no contiene este fichero.
       }
 
-      const loadLocalType = NODE_TYPES_LOADERS[`/node_modules/@types/node/${file}`]
-      let source: string
+      sources ??= fetchNodeTypeSources()
+      let source = (await sources)[file]
 
-      if (loadLocalType) {
-        source = await loadLocalType()
-      } else {
+      if (source === undefined) {
         const response = await fetch(`https://esm.sh/@types/node@${NODE_TYPES_VERSION}/${file}`)
         if (!response.ok) {
           throw new Error(`Could not load Node.js types: ${file} (${response.status})`)
@@ -1601,16 +1603,17 @@ async function initEditor() {
   const editorFontReady = loadEditorFont()
   const workspace = new Workspace({ name: `gojs-node-types-${NODE_TYPES_VERSION}-v2` })
 
-  const [initialThemeData, seedSpecifiers] = await Promise.all([
+  const [initialThemeData, seedSpecifiers, highlighter] = await Promise.all([
     loadThemeData(currentSettings.theme),
     collectSeedSpecifiers(),
+    loadHighlighter(),
   ])
   loadedMonacoThemes = [initialThemeData]
   currentThemeData = initialThemeData
   applyThemeUiColors(currentSettings.theme, initialThemeData)
 
   // Inicializar Monaco con configuración manual
-  monaco = await init(buildMonacoInitOptions(seedSpecifiers, workspace))
+  monaco = await init({ ...buildMonacoInitOptions(seedSpecifiers, workspace), ...highlighter })
   await yieldToMain()
   // El editor se muestra sin esperar a los @types/node (medio MB la primera vez):
   // solo los necesita el servicio de lenguaje, que arranca cuando esto se resuelve.

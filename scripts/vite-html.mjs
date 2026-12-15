@@ -45,6 +45,29 @@ export function collectChunkFiles(bundle, modulePath) {
   return [...files]
 }
 
+/** Preloads the highlighting engine that src/highlighter.ts is going to pick. */
+function highlighterPreload(bundle) {
+  const wasm = Object.keys(bundle).find((file) => /\/onig-[^/]+\.wasm$/.test(file))
+  if (!wasm) throw new Error('The syntax highlighting engine (onig.wasm) is missing from the bundle.')
+  const [native] = collectChunkFiles(bundle, '/src/highlighter-native.ts')
+  const [grammars] = collectChunkFiles(bundle, 'virtual:monaco-script-grammars')
+  return `<script>
+(function () {
+  function preload(rel, href) {
+    var link = document.createElement('link')
+    link.rel = rel
+    if (rel === 'preload') link.as = 'fetch'
+    link.crossOrigin = ''
+    link.href = href
+    document.head.appendChild(link)
+  }
+  if ('userAgentData' in navigator) return preload('modulepreload', '/${native}')
+  preload('modulepreload', '/${grammars}')
+  preload('preload', '/${wasm}')
+})()
+</script>`
+}
+
 // Names in these folders change with the contents. Fonts are the exception: rename
 // them by hand when they change.
 const IMMUTABLE_FOLDERS = ['assets', 'modern-monaco', 'fonts']
@@ -104,9 +127,7 @@ export function siteHtml({ version, editorCoreUrl }) {
           const tags = modules
             .filter((url) => !html.includes(`href="${url}"`) && !html.includes(`src="${url}"`))
             .map((url) => `<link rel="modulepreload" crossorigin href="${url}">`)
-          const wasm = Object.keys(bundle).find((file) => /\/onig-[^/]+\.wasm$/.test(file))
-          if (!wasm) throw new Error('The syntax highlighting engine (onig.wasm) is missing from the bundle.')
-          tags.push(`<link rel="preload" as="fetch" type="application/wasm" crossorigin href="/${wasm}">`)
+          tags.push(highlighterPreload(bundle))
           return minifyHtml(html.replace('</head>', () => `${tags.join('\n')}\n</head>`))
         },
       },

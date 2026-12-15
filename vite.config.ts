@@ -8,8 +8,9 @@ import { fileURLToPath } from 'node:url'
 import { buildSync, transformSync } from 'esbuild'
 import ts from 'typescript'
 import { patchLanguageSetup, patchLanguageWorker, replaceOnce } from './scripts/monaco-language-mode.mjs'
-import { deferLanguageRegistration, sliceModuleEvaluation } from './scripts/monaco-startup.mjs'
+import { deferLanguageRegistration, skipSentinelStack, sliceModuleEvaluation } from './scripts/monaco-startup.mjs'
 import { siteHtml } from './scripts/vite-html.mjs'
+import { nodeTypes } from './scripts/vite-node-types.mjs'
 
 // El worker LSP de modern-monaco hace `import ts from "typescript"` y llama a
 // `createLanguageService`. TypeScript 7+ es nativo y ya no exporta esa API, así
@@ -24,6 +25,10 @@ const MODERN_MONACO_DIST = dirname(fileURLToPath(import.meta.resolve('modern-mon
 const MODERN_MONACO_INDEX_PATH = join(MODERN_MONACO_DIST, 'index.mjs')
 const MODERN_MONACO_CORE_PATH = join(MODERN_MONACO_DIST, 'core.mjs')
 const MODERN_MONACO_WASM_PATH = join(MODERN_MONACO_DIST, 'shiki-wasm.mjs')
+// The JavaScript and TypeScript grammars of modern-monaco, as a module of their own:
+// only the browsers that highlight with Oniguruma need them (see src/highlighter.ts).
+const SCRIPT_GRAMMARS_ID = 'virtual:monaco-script-grammars'
+const GRAMMAR_COMMENT = '// node_modules/tm-grammars/grammars/'
 const MODERN_MONACO_FILES = [
   'cache.mjs',
   'editor-core.mjs',
@@ -58,7 +63,7 @@ function readModernMonacoAsset(relativePath: ModernMonacoFile): string {
   if (relativePath === TYPESCRIPT_WORKER_PATH) return TYPESCRIPT_WORKER_SOURCE
   const source = readFileSync(join(MODERN_MONACO_DIST, relativePath), 'utf8')
   if (relativePath === 'lsp/typescript/setup.mjs') return patchLanguageSetup(source)
-  if (relativePath === 'editor-core.mjs') return sliceModuleEvaluation(source)
+  if (relativePath === 'editor-core.mjs') return sliceModuleEvaluation(skipSentinelStack(source))
   return source
 }
 
@@ -88,7 +93,15 @@ function modernMonacoAssets(): Plugin & { api: { editorCoreUrl: () => string } }
     configResolved(config) {
       if (config.command === 'build') assets = buildModernMonacoAssets()
     },
+    resolveId: (id) => (id === SCRIPT_GRAMMARS_ID ? `\0${id}` : null),
     load(id) {
+      if (id === `\0${SCRIPT_GRAMMARS_ID}`) {
+        const source = readFileSync(MODERN_MONACO_INDEX_PATH, 'utf8')
+        const start = source.indexOf(`${GRAMMAR_COMMENT}javascript.json`)
+        const end = source.indexOf(`${GRAMMAR_COMMENT}jsx.json`)
+        if (start === -1 || end < start) throw new Error('modern-monaco changed: script grammars not found.')
+        return `${source.slice(start, end)}\nexport default [javascript_default, typescript_default]`
+      }
       const path = id.split('?', 1)[0]
 
       // modern-monaco loads the editor and the language services from esm.sh
@@ -122,13 +135,14 @@ export async function getWasmInstance(imports) {
 
       if (path !== MODERN_MONACO_INDEX_PATH) return null
       // GoJS maps jsx -> javascript and tsx -> typescript, so the 450 KB of
-      // standalone jsx/tsx TextMate grammars in modern-monaco are never used.
+      // standalone jsx/tsx TextMate grammars in modern-monaco are never used. The
+      // JavaScript and TypeScript ones are loaded by src/highlighter.ts.
       return readFileSync(MODERN_MONACO_INDEX_PATH, 'utf8')
         .replace(
-          /\/\/ node_modules\/tm-grammars\/grammars\/jsx\.json[\s\S]*?(?=\/\/ node_modules\/tm-grammars\/grammars\/json\.json)/,
+          /\/\/ node_modules\/tm-grammars\/grammars\/javascript\.json[\s\S]*?(?=\/\/ node_modules\/tm-grammars\/grammars\/json\.json)/,
           '',
         )
-        .replace(/\b(?:jsx_default|tsx_default),\s*/g, '')
+        .replace(/\b(?:javascript|typescript|jsx|tsx)_default,\s*/g, '')
     },
     configureServer(server) {
       server.middlewares.use(
@@ -183,11 +197,6 @@ export default defineConfig({
     modulePreload: { polyfill: false },
     rolldownOptions: {
       input: ['index.html', 'app/index.html', '404.html'].map((file) => join(ROOT, file)),
-      output: {
-        // The editor always needs the @types/node files together: one request
-        // instead of 89, and they compress better as a whole.
-        codeSplitting: { groups: [{ name: 'node-types', test: /\/node_modules\/@types\/node\// }] },
-      },
     },
   },
   worker: {
@@ -203,5 +212,5 @@ export default defineConfig({
     // el LSP de TypeScript esperando para siempre con "Loading..." en sugerencias.
     exclude: ['modern-monaco'],
   },
-  plugins: [monacoAssets, siteHtml({ version, editorCoreUrl: monacoAssets.api.editorCoreUrl }), react(), tailwindcss()],
+  plugins: [monacoAssets, nodeTypes(ROOT), siteHtml({ version, editorCoreUrl: monacoAssets.api.editorCoreUrl }), react(), tailwindcss()],
 })
