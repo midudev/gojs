@@ -3,7 +3,11 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore: ['docs/**', 'README*', 'LICENSE*', 'CONTRIBUTING*', 'CHANGELOG*', '.github/ISSUE_TEMPLATE/**']
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore: ['docs/**', 'README*', 'LICENSE*', 'CONTRIBUTING*', 'CHANGELOG*', '.github/ISSUE_TEMPLATE/**']
+  workflow_dispatch:
 
 # Every job opts into the exact permissions it needs.
 permissions: {}
@@ -14,6 +18,7 @@ concurrency:
 
 jobs:
   frontend:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     name: Frontend
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -47,6 +52,7 @@ jobs:
         run: pnpm build
 
   cargo:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     name: Rust
     runs-on: ubuntu-22.04
     timeout-minutes: 30
@@ -92,8 +98,9 @@ jobs:
         run: cargo test --locked
 
   workflows:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     name: Workflow security
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-slim
     timeout-minutes: 10
     permissions:
       contents: read # check out the repository
@@ -102,6 +109,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          sparse-checkout: .github
 
       - name: Audit GitHub Actions workflows
         env:
