@@ -42,7 +42,7 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
-    "cf": "^1.0.0",
+    "cf": "^1.2.0",
     "esbuild": "0.28.2",
     "playwright": "^1.65.2",
     "typescript": "6.0.3",
