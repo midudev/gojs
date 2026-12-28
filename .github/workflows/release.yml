@@ -89,6 +89,8 @@ jobs:
             rust_target: x86_64-pc-windows-msvc
             node_platform: win32
             node_arch: x64
+            bun_asset: bun-windows-x64
+            bun_sha256: a0d14cdac6a3b97cb232fa0786fd371f2634241067e3e6b7f0ed73dcb3054511
           # The oldest supported Ubuntu keeps the AppImage and .deb compatible
           # with older glibc versions.
           - label: Linux x64
@@ -97,6 +99,8 @@ jobs:
             rust_target: x86_64-unknown-linux-gnu
             node_platform: linux
             node_arch: x64
+            bun_asset: bun-linux-x64
+            bun_sha256: a88270d43012c3dd0bf41f1977af753851c383b179c889ae1dba822c43533b8e
 
     steps:
       - name: Checkout release tag
@@ -107,11 +111,17 @@ jobs:
 
       # No caches anywhere in this workflow: a poisoned cache entry would end
       # up inside signed release binaries.
+      # The repository only allows selected actions, so install the pinned release.
       - name: Install Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: 1.5.0
-          no-cache: true
+        env:
+          BUN_ASSET: ${{ matrix.bun_asset }}
+          BUN_SHA256: ${{ matrix.bun_sha256 }}
+        run: |
+          cd "${RUNNER_TEMP}"
+          curl -fsSL --retry 3 -o bun.zip "https://github.com/oven-sh/bun/releases/download/bun-v1.5.0/${BUN_ASSET}.zip"
+          echo "${BUN_SHA256}  bun.zip" | sha256sum --check
+          unzip -q bun.zip
+          echo "${RUNNER_TEMP}/${BUN_ASSET}" >> "${GITHUB_PATH}"
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
