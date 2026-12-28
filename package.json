@@ -17,7 +17,7 @@
     "version:set": "node scripts/set-version.mjs",
     "version:check": "node scripts/set-version.mjs --check",
     "desktop:dev": "tauri dev",
-    "desktop:build": "pnpm node:fetch && tauri build",
+    "desktop:build": "bun run node:fetch && tauri build",
     "desktop:sign-runtime": "node scripts/sign-macos-runtime.mjs",
     "release:macos": "bash scripts/release-macos.sh",
     "format": "bun fmt",
@@ -32,7 +32,7 @@
   ],
   "author": "",
   "license": "MIT",
-  "packageManager": "pnpm@11.18.0",
+  "packageManager": "bun@1.5.0",
   "engines": {
     "node": ">=24.0.0"
   },
@@ -42,7 +42,7 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
-    "cf": "^1.2.0",
+    "cf": "^1.4.0",
     "esbuild": "0.28.2",
     "playwright": "^1.65.2",
     "typescript": "6.0.3",
@@ -70,5 +70,6 @@
   },
   "overrides": {
     "typescript": "6.0.3"
-  }
+  },
+  "trustedDependencies": ["esbuild", "workerd"]
 }

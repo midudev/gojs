@@ -33,7 +33,7 @@ afterEach(() => {
 })
 
 describe('default editor snapshot', () => {
-  it('matches the example code (if not, run `pnpm snapshot:editor`)', () => {
+  it('matches the example code (if not, run `bun run snapshot:editor`)', () => {
     expect(DEFAULT_EDITOR_SNAPSHOT.source).toBe(INITIAL_CODE)
     const text = DEFAULT_EDITOR_SNAPSHOT.lines.map(({ tokens }) => tokens.map(([part]) => part).join('')).join('\n')
     expect(text).toBe(INITIAL_CODE)

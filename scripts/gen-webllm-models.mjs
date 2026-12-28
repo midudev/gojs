@@ -8,7 +8,7 @@
 // solo se use al abrir la IA. Este snapshot deja los metadatos fuera del
 // bundle de web-llm para poder cargar el runtime de forma perezosa.
 //
-// Regenerar tras actualizar @mlc-ai/web-llm:  pnpm types:webllm
+// Regenerar tras actualizar @mlc-ai/web-llm:  bun run types:webllm
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'

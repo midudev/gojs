@@ -10,8 +10,8 @@ Node.js `26.5.0`, downloaded from nodejs.org and verified against the official
    `src-tauri/Cargo.lock` and `src-tauri/tauri.conf.json`:
 
    ```sh
-   pnpm version:set 1.2.3
-   pnpm version:check 1.2.3
+   bun run version:set 1.2.3
+   bun run version:check 1.2.3
    ```
 
 2. Commit the version change, create the tag `v1.2.3` on that commit and push it.
@@ -21,7 +21,7 @@ Node.js `26.5.0`, downloaded from nodejs.org and verified against the official
 
    ```sh
    git switch --detach v1.2.3
-   pnpm release:macos
+   bun run release:macos
    ```
 
 Only tags matching `vX.Y.Z` exactly start the release workflow. The workflow can
@@ -38,7 +38,7 @@ The workflow builds two independent targets in parallel:
 - Linux x64 (`x86_64-unknown-linux-gnu`, on `ubuntu-22.04`, the oldest
   supported Ubuntu, so the AppImage and `.deb` work with older glibc versions)
 
-`pnpm release:macos` builds the other two on a Mac, one after the other:
+`bun run release:macos` builds the other two on a Mac, one after the other:
 
 - macOS Apple Silicon (`aarch64-apple-darwin`)
 - macOS Intel (`x86_64-apple-darwin`, cross-compiled)
@@ -58,7 +58,7 @@ to the newest published release (the landing page links to these):
 Each target also produces a `SHA256SUMS-<name>.txt` file.
 
 Build outputs are retained as workflow artifacts. Whichever finishes first, the
-workflow (once both of its targets succeed) or `pnpm release:macos`, creates a
+workflow (once both of its targets succeed) or `bun run release:macos`, creates a
 single draft GitHub release; the other adds its assets to that draft. Rerunning
 either one replaces its own assets in the draft, and both refuse to touch a
 release that is already published. Review the draft and check that all eleven
@@ -74,7 +74,7 @@ assets are there before publishing it.
 - The release workflow uses no caches, so a poisoned cache entry can never end
   up in a signed binary.
 - The app is compiled before any signing credential exists in the job. The
-  Azure login and signing only happen afterwards, in `pnpm tauri bundle`, so
+  Azure login and signing only happen afterwards, in `bun run tauri bundle`, so
   build scripts of npm packages and crates never see them.
 - No Apple certificate or key is stored in GitHub: macOS is signed and notarized
   on a Mac.
@@ -87,7 +87,7 @@ assets are there before publishing it.
 
 ### macOS
 
-macOS releases are built on a Mac with `pnpm release:macos`
+macOS releases are built on a Mac with `bun run release:macos`
 (`scripts/release-macos.sh`) and signed with the **Developer ID Application**
 certificate of the login keychain, so the certificate never leaves that Mac.
 The script picks the only Developer ID identity it finds; set
@@ -114,7 +114,7 @@ GOJS_NOTARY_PROFILE=midulive
 Tauri cannot notarize with a keychain profile, so it only signs, and the script
 notarizes. For each architecture it:
 
-1. Fetches the Node.js runtime and runs `pnpm tauri build`, which signs the
+1. Fetches the Node.js runtime and runs `bun run tauri build`, which signs the
    `.app` and the `.dmg`.
 2. Notarizes the `.app` and staples its ticket.
 3. Finishes the `.dmg`: removes its hidden files and has Finder read the
@@ -132,13 +132,13 @@ notarizes. For each architecture it:
 The assets and their `SHA256SUMS-<name>.txt` files are written to
 `src-tauri/target/release-assets/` and uploaded to the draft release with `gh`.
 
-`pnpm release:macos --no-upload --arch arm64` makes a test build of the current
+`bun run release:macos --no-upload --arch arm64` makes a test build of the current
 checkout without git checks or upload. It is notarized when the profile is
 valid, and only signed otherwise.
 
 Tauri signs the app but copies resources verbatim, and the official Node.js
 binary requests `get-task-allow`, which notarization rejects. The
-`beforeBundleCommand` (`pnpm desktop:sign-runtime`) therefore re-signs
+`beforeBundleCommand` (`bun run desktop:sign-runtime`) therefore re-signs
 `runtime/bin/node` first with the hardened runtime and the entitlements in
 `src-tauri/node-runtime.entitlements`.
 
@@ -200,7 +200,7 @@ To activate it later:
    ```
 
 4. Add both secrets to the `release` environment, and to the environment of
-   `pnpm release:macos`:
+   `bun run release:macos`:
    - `TAURI_SIGNING_PRIVATE_KEY`
    - `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`
 5. Pass them to the `Bundle and sign` step. `latest.json` must list every
@@ -210,11 +210,11 @@ To activate it later:
 
 ## Local runtime targets
 
-`pnpm node:fetch` defaults to the current machine. Cross-target selection is
+`bun run node:fetch` defaults to the current machine. Cross-target selection is
 available for release automation:
 
 ```sh
-NODE_PLATFORM=darwin NODE_ARCH=arm64 pnpm node:fetch
+NODE_PLATFORM=darwin NODE_ARCH=arm64 bun run node:fetch
 ```
 
 `NODE_PLATFORM` accepts `darwin`, `linux` or `win32`.

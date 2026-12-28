@@ -33,16 +33,16 @@ The Node.js runtime is downloaded and bundled as a Tauri resource:
 
 ```bash
 # Download Node.js 26 for your platform into src-tauri/runtime (once)
-pnpm node:fetch
+bun run node:fetch
 
 # Development (falls back to `node` from PATH if no runtime is embedded)
-pnpm desktop:dev
+bun run desktop:dev
 
 # Production build (runs node:fetch automatically)
-pnpm desktop:build
+bun run desktop:build
 ```
 
-> The Node.js binary (~60–90 MB) is ignored by Git; `pnpm node:fetch` regenerates it. You can pin a version with `NODE_VERSION=vXX.Y.Z pnpm node:fetch`.
+> The Node.js binary (~60–90 MB) is ignored by Git; `bun run node:fetch` regenerates it. You can pin a version with `NODE_VERSION=vXX.Y.Z bun run node:fetch`.
 
 ## 🛠️ Technologies
 
@@ -55,16 +55,16 @@ pnpm desktop:build
 
 ```bash
 # Install dependencies
-pnpm install
+bun install
 
 # Run in development
-pnpm dev
+bun run dev
 
 # Build for production
-pnpm build
+bun run build
 
 # Preview the production build
-pnpm preview
+bun run preview
 ```
 
 ## 🎮 Usage

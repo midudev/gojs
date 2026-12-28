@@ -107,8 +107,11 @@ jobs:
 
       # No caches anywhere in this workflow: a poisoned cache entry would end
       # up inside signed release binaries.
-      - name: Install pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Install Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+          no-cache: true
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -141,25 +144,25 @@ jobs:
             wget
 
       - name: Install frontend dependencies
-        run: pnpm install --frozen-lockfile
+        run: bun install --frozen-lockfile
 
       - name: Verify source version
         env:
           RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
-        run: pnpm version:check "${RELEASE_VERSION}"
+        run: bun run version:check "${RELEASE_VERSION}"
 
       - name: Fetch target Node.js runtime
         env:
           NODE_ARCH: ${{ matrix.node_arch }}
           NODE_PLATFORM: ${{ matrix.node_platform }}
-        run: pnpm node:fetch
+        run: bun run node:fetch
 
       # Compile before any signing credential exists in the job, so build
       # scripts of npm packages and crates never see them.
       - name: Compile desktop app
         env:
           RUST_TARGET: ${{ matrix.rust_target }}
-        run: pnpm tauri build --ci --no-bundle --target "${RUST_TARGET}" -- --locked
+        run: bun run tauri build --ci --no-bundle --target "${RUST_TARGET}" -- --locked
 
       # Federated OIDC login: there is no Azure secret to leak, and the token
       # only works for runs in the release environment.
@@ -229,7 +232,7 @@ jobs:
       - name: Bundle and sign
         env:
           RUST_TARGET: ${{ matrix.rust_target }}
-        run: pnpm tauri bundle --ci --target "${RUST_TARGET}"
+        run: bun run tauri bundle --ci --target "${RUST_TARGET}"
 
       - name: Verify Windows signatures
         if: matrix.node_platform == 'win32' && env.GOJS_ARTIFACT_SIGNING_DLIB != ''

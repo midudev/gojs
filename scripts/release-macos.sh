@@ -6,10 +6,10 @@
 # leaves this machine. See docs/desktop-release.md.
 #
 # Usage:
-#   pnpm release:macos                  release v<package.json version>, both architectures
-#   pnpm release:macos --tag v1.2.3     release another tag (HEAD must be at it)
-#   pnpm release:macos --arch arm64     only Apple Silicon (arm64, x64 or all)
-#   pnpm release:macos --no-upload      test build: no git checks, no GitHub upload
+#   bun run release:macos                  release v<package.json version>, both architectures
+#   bun run release:macos --tag v1.2.3     release another tag (HEAD must be at it)
+#   bun run release:macos --arch arm64     only Apple Silicon (arm64, x64 or all)
+#   bun run release:macos --no-upload      test build: no git checks, no GitHub upload
 #
 # Configuration, from the environment or from .env.release.local (git-ignored):
 #   GOJS_NOTARY_PROFILE     notarytool keychain profile (default: gojs), saved once with
@@ -326,7 +326,7 @@ volume_name="$(node -p 'JSON.parse(require("fs").readFileSync("src-tauri/tauri.c
 [[ ! -e "/Volumes/$volume_name" ]] || die "Eject the mounted $volume_name volume first."
 
 step "Installing frontend dependencies"
-pnpm install --frozen-lockfile
+bun install --frozen-lockfile
 
 rm -rf "$OUT_DIR"
 mkdir -p "$OUT_DIR"
@@ -341,12 +341,12 @@ for target_arch in $archs; do
 
   step "$asset_name: Node.js runtime and Rust target"
   rustup target add "$rust_target"
-  NODE_PLATFORM=darwin NODE_ARCH="$target_arch" pnpm node:fetch
+  NODE_PLATFORM=darwin NODE_ARCH="$target_arch" bun run node:fetch
 
   step "$asset_name: build and sign"
   # No stale bundles from an earlier version end up in the release.
   rm -rf "$bundle_dir"
-  pnpm tauri build --ci --target "$rust_target" --bundles app,dmg -- --locked
+  bun run tauri build --ci --target "$rust_target" --bundles app,dmg -- --locked
 
   app="$(find "$bundle_dir/macos" -maxdepth 1 -name '*.app' -print -quit)"
   dmg="$(find "$bundle_dir/dmg" -maxdepth 1 -name '*.dmg' -print -quit)"

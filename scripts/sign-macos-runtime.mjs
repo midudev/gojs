@@ -33,7 +33,7 @@ function main() {
     return
   }
   if (!existsSync(NODE_BINARY)) {
-    throw new Error('No bundled Node.js runtime found. Run `pnpm node:fetch` first.')
+    throw new Error('No bundled Node.js runtime found. Run `bun run node:fetch` first.')
   }
 
   execFileSync(

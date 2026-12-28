@@ -5,7 +5,7 @@ import { transform } from 'sucrase'
 
 const resultsPath = process.argv.slice(2).find((argument) => argument !== '--')
 if (!resultsPath) {
-  console.error('Usage: pnpm benchmark:autocomplete -- <results.json>')
+  console.error('Usage: bun run benchmark:autocomplete -- <results.json>')
   process.exit(1)
 }
 

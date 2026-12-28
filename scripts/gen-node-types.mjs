@@ -8,7 +8,7 @@
 // contienen las declaraciones de módulo y globals) y pasarlas todas a `types`.
 // Los ficheros referidos no tienen referencias propias, así que un nivel basta.
 //
-// Regenerar tras actualizar @types/node:  pnpm types:node
+// Regenerar tras actualizar @types/node:  bun run types:node
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, posix } from 'node:path'

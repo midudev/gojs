@@ -1447,7 +1447,7 @@ let loadedMonacoThemes: any[] = []
 // `/// <reference path=... />` de esos ficheros. El `index.d.ts` de @types/node
 // es casi solo referencias, así que hay que enumerar index + todas sus
 // referencias (donde viven las declaraciones `declare module "node:os"`, etc.).
-// La lista se genera desde el paquete instalado con `pnpm types:node`.
+// La lista se genera desde el paquete instalado con `bun run types:node`.
 //
 // Todas las declaraciones en un único JSON del propio bundle (scripts/vite-node-types.mjs).
 async function fetchNodeTypeSources(): Promise<Record<string, string>> {
