@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "test": "vitest run",
     "test:browser": "vitest --config=vitest.browser.config.ts",
     "tauri": "tauri",
     "types:node": "node scripts/gen-node-types.mjs",
